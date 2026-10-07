@@ -161,6 +161,13 @@ void HardFaultHandler(unsigned long *hardfault_args)
             {
                 NBUDBG_SET_XFAR(bfar, SCB->BFAR);
             }
+
+            /* Capture stack-limit registers (Armv8-M Main) to confirm CFSR.STKOF.
+             * No-op on the legacy struct path (KW45/K32W1). */
+#if (__CORTEX_M == 33)
+            NBUDBG_SET_STACK_LIM_REG(msplim, __get_MSPLIM());
+            NBUDBG_SET_STACK_LIM_REG(psplim, __get_PSPLIM());
+#endif
 #endif
         }
         else

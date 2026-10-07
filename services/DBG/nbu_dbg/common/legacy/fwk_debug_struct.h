@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 NXP
+ * Copyright 2025-2026 NXP
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -23,9 +23,11 @@
 #define NBUDBG_SET_XFAR(reg, val)    ((debug_struct)->dbg_info.exception_data.dbg_exception.xfar.reg = (val))
 #define NBUDBG_SET_SHA(val)          ((debug_struct)->nbu_sha1 = (val))
 #define NBUDBG_BLE_STRUCT            debug_struct
-/* Not supported macro */
+/* Not supported macros */
 #define NBUDBG_SET_HANDLER_MODE_IRQ(irq_nbr)
 #define NBUDBG_SetThreadContext(a, b)
+/* Not present in legacy struct - no-op stub */
+#define NBUDBG_SET_STACK_LIM_REG(reg, val)
 
 /* Check whether NBU asserted or not - Not supported on legacy */
 #define NBUDBG_IS_NBU_ASSERT() 0U

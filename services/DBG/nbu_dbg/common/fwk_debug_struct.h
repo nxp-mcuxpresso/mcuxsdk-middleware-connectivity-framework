@@ -23,21 +23,23 @@
 /* -------------------------------------------------------------------------- */
 /*                                Public macros                               */
 /* -------------------------------------------------------------------------- */
-#define NBUDBG_VERSION 2U
+#define NBUDBG_VERSION 3U
 /* Logging not yet supported. Setting the size to 0 */
 #define NBUDBG_LOGGING_SIZE   0U
 #define NBUDBG_LOGGING_OFFSET 0xFFFFFFFFU
 
-#define NBUDBG_COMMON_STRUCT_SIZE    sizeof(nbu_dbg_info_t)
-#define NBUDBG_BLE_STRUCT_SIZE       0x100U
-#define NBUDBG_15_4_STRUCT_SIZE      0x0U
-#define NBUDBG_SET_REG(reg, val)     ((debug_struct)->nbu_dbg_info.u.reg_info.reg = (val))
-#define NBUDBG_SET_EXCEPTION_ID(val) ((debug_struct)->nbu_dbg_info.exception_id = (val))
-#define NBUDBG_SET_XFAR(reg, val)    ((debug_struct)->nbu_dbg_info.u.reg_info.xfar.reg = (val))
-#define NBUDBG_SET_SHA(val)          ((debug_struct)->nbu_dbg_info.nbu_sha1 = (val))
-#define NBUDBG_BLE_STRUCT            debug_struct->dbg_ble
-#define NBUDBG_15_4_STRUCT           debug_struct->dbg_15_4
-#define NBUDBG_MAX_NB_WARNINGS       7U
+#define NBUDBG_COMMON_STRUCT_SIZE sizeof(nbu_dbg_info_t)
+#define NBUDBG_BLE_STRUCT_SIZE    0x100U
+#define NBUDBG_15_4_STRUCT_SIZE   0x0U
+#define NBUDBG_SET_REG(reg, val)  ((debug_struct)->nbu_dbg_info.u.reg_info.reg = (val))
+/* Same as NBUDBG_SET_REG here; stubbed as a no-op on the legacy struct path. */
+#define NBUDBG_SET_STACK_LIM_REG(reg, val) NBUDBG_SET_REG(reg, val)
+#define NBUDBG_SET_EXCEPTION_ID(val)       ((debug_struct)->nbu_dbg_info.exception_id = (val))
+#define NBUDBG_SET_XFAR(reg, val)          ((debug_struct)->nbu_dbg_info.u.reg_info.xfar.reg = (val))
+#define NBUDBG_SET_SHA(val)                ((debug_struct)->nbu_dbg_info.nbu_sha1 = (val))
+#define NBUDBG_BLE_STRUCT                  debug_struct->dbg_ble
+#define NBUDBG_15_4_STRUCT                 debug_struct->dbg_15_4
+#define NBUDBG_MAX_NB_WARNINGS             7U
 
 /* Magic pattern to identify handler mode faults */
 #define NBUDBG_EXCEPTION_ID_FOR_ASSERT_MAGIC 0x00A55E27U
@@ -93,6 +95,8 @@ typedef struct
     uint32_t r10;
     uint32_t r11;
     uint32_t r12;
+    uint32_t msplim; /* Main Stack Pointer Limit */
+    uint32_t psplim; /* Process Stack Pointer Limit */
 } reg_info_t;
 
 typedef struct
@@ -217,7 +221,7 @@ static inline void NBUDBG_SetAssertContext(const char *failedExpr, const char *f
         (void)STRNCPY(debug_struct->nbu_dbg_info.u.assert_info.file_name, &file[start_pos],
                       NBUDBG_ASSERT_FILE_NAME_SIZE - 1U);
         debug_struct->nbu_dbg_info.u.assert_info.file_name[NBUDBG_ASSERT_FILE_NAME_SIZE - 1U] =
-            '\0'; // Ensure null-termination
+            '\0'; /* Ensure null-termination */
         /* Validate line number before casting */
         if ((line < 0) || (line > (int)UINT16_MAX))
         {
