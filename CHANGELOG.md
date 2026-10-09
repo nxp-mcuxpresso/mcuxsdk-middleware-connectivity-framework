@@ -1,5 +1,11 @@
 ## Connectivity framework CHANGELOG
 
+### 7.3.3.1 mcux SDK 26.06.00 LTS
+
+#### Bug Fixes
+
+- [SFC] Prevent unnecessary SFA measurement retrieval when SFC is disabled. Added a check in the SFC ISR to verify that the SFC module is enabled before retrieving the SFA frequency measurement.
+
 ### 7.3.3 mcux SDK 26.06.00
 
 New supported platform : kw43, mcxw70 (EAR: Engineering drop only) 
