@@ -157,7 +157,7 @@ static const uint8_t default_COEX_config[COEX_CONFIG_LEN] = {
     0x00U, /* rfpri_invert[1];           When set to 1, inverts the RF_PRIORITY signals in RFMC muxing logic */
     /* coexRfNotAllowedConfig_t: */
     0x04U, /* rfna_pin_enable;           coexRfNotAllowPin_t 1=PTA16, 2=PTA17, 4=PTC7. N/A for FPGA: PTD6 J14-19 */
-    0x01U, /* link_layer_rfna_select;    Enable bits for RF_NOT_ALLOWED signal to LLs. Value is the OR'd together of any
+    0x05U, /* link_layer_rfna_select;    Enable bits for RF_NOT_ALLOWED signal to LLs. Value is the OR'd together of any
                                          ::coexRfNotAllowLL_t entries 0,1,4,8. */
     /* coexRfActiveTsmConfig_t: */
     0x37U, /* rf_act_extend;             RF_ACTIVE remains asserted this many microseconds after the end of TSM RX or TX
@@ -960,14 +960,7 @@ uint8_t PLATFORM_InitCOEX(const uint8_t *p_config, uint8_t config_len)
 
     if (xcvrCoexStatus == gXcvrCoexStatusSuccess)
     {
-        if (rf_not_allowed_cfg.link_layer_rfna_select == (uint8_t)coexRfNotAllowLLBluetooth)
-        {
-            xcvrCoexStatus = XCVR_COEX_RfNotAllowedInit(&rf_not_allowed_cfg);
-        }
-        else
-        {
-            xcvrCoexStatus = gXcvrCoexStatusFail; /* TBD, actually return error */
-        }
+        xcvrCoexStatus = XCVR_COEX_RfNotAllowedInit(&rf_not_allowed_cfg);
     }
 
 #if defined(NXP_RADIO_GEN) && (NXP_RADIO_GEN >= 470)
