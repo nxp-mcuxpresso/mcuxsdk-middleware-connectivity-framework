@@ -240,6 +240,14 @@
  * NBU when trying to access to its power domain. In some corner cases NBU could become irresponsive if the NBU power domain was woken up without executing any code on the core  */
 #define gPlatformNbuWakeUpInterruptAddr 0x48949410U
 
+/* Optimize the power domain wakeup sequence by setting the RFMC LP wakeup delay
+ * to 0 during host-side wakeup, so the host does not wait for it. The NBU waits
+ * for the XTAL to be ready before starting execution. The original delay is
+ * restored after the radio power domain is active. */
+#ifndef gPlatformNbuFastWakeUp_d
+#define gPlatformNbuFastWakeUp_d 1
+#endif
+
 /*! Enable/Disable shutdown of ECC RAM banks during low power period like Deep Sleep or Power Down
  *  Shutting down ECC RAM banks allows to save about 1uA
  *  The RAM banks can be selectively reinitialized by calling MEM_ReinitRamBank API

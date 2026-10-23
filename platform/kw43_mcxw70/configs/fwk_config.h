@@ -345,6 +345,16 @@
  * NBU when trying to access to its power domain. In some corner cases NBU could become irresponsive if the NBU power domain was woken up without executing any code on the core  */
 #define gPlatformNbuWakeUpInterruptAddr (BTRTU1_BASE + 0x10U)
 
+/* Optimize the power domain wakeup sequence by setting the RFMC LP wakeup delay
+ * to 0 during host-side wakeup, so the host does not wait for it. The NBU waits
+ * for the XTAL to be ready before starting execution. The original delay is
+ * restored after the radio power domain is active.
+ * Disabled on kw43/mcxw70: issues were observed on this platform when zeroing
+ * the LP wakeup delay, so the optimization is kept off here. */
+#ifndef gPlatformNbuFastWakeUp_d
+#define gPlatformNbuFastWakeUp_d 0
+#endif
+
 /*********************************************************************
  *        Configuration check
  *********************************************************************/

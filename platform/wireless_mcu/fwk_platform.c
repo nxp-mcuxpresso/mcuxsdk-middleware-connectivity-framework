@@ -1127,6 +1127,7 @@ void PLATFORM_RemoteActiveReqUnsafe(void)
          * Both conditions confirm the NBU processed our wake-up request. */
         last_nbu_sw_state = RFMC->RF2P4GHZ_MAN2 & RFMC_RF2P4GHZ_MAN2_WKUP_TIME_MASK;
 
+#if ((defined(gPlatformNbuFastWakeUp_d)) && (gPlatformNbuFastWakeUp_d > 0))
         /* Set lp wakeup delay to 0 to reduce time of execution on host side, NBU will wait XTAL to be ready before
          * starting execution */
         uint32_t lp_wakeup_delay;
@@ -1134,6 +1135,7 @@ void PLATFORM_RemoteActiveReqUnsafe(void)
         rfmc_ctrl &= ~(RFMC_RF2P4GHZ_CTRL_LP_WKUP_DLY_MASK);
         rfmc_ctrl |= RFMC_RF2P4GHZ_CTRL_LP_WKUP_DLY(0U);
         RFMC->RF2P4GHZ_CTRL = rfmc_ctrl;
+#endif
 
         /* Ensure state of radio power domain before asserting BLE_WKUP bit */
         remote_in_lp = PLATFORM_WaitRemoteTransition();
@@ -1154,8 +1156,11 @@ void PLATFORM_RemoteActiveReqUnsafe(void)
         /* Wait radio power domain to be active */
         PLATFORM_WaitRemoteActive();
 
+#if ((defined(gPlatformNbuFastWakeUp_d)) && (gPlatformNbuFastWakeUp_d > 0))
         rfmc_ctrl |= RFMC_RF2P4GHZ_CTRL_LP_WKUP_DLY(lp_wakeup_delay);
         RFMC->RF2P4GHZ_CTRL = rfmc_ctrl;
+#endif
+
 #if defined(gPlatformNbuWakeUpInterruptAddr)
         /* Enable an interrupt on NBU, ensure we execute code on NBU each time we access to its power domain. To do so a
          * dummy interrupt is used */
