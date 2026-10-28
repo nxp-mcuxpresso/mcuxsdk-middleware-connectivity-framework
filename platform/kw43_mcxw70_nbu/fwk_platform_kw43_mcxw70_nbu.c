@@ -263,7 +263,8 @@ void PLATFORM_RxNbuSharedCtxAddress(uint8_t *data, uint32_t len)
 
 uint32_t PLATFORM_GetNbuFreq(void)
 {
-    return CLOCK_GetFreq(kCLOCK_PlatClk); /* check CLOCK_GetPlatClkFreq */
+    /* The NBU runs on the SCG core#1 clock (DIVCORE1) */
+    return CLOCK_GetSysClkFreq(kSCG_SysClkCore1);
 }
 
 #if !(defined(FPGA_TARGET) && (FPGA_TARGET != 0))
