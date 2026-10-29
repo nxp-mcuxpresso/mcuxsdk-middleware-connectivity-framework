@@ -239,8 +239,8 @@ typedef struct NVM_VirtualPageProperties_tag
 #endif
     bool_t has_ecc_faults;                 /*< ECC fault were discovered in page at initialization :
                                             *  can be true only when gNvSalvageFromEccFault_d is defined */
-    uint32_t CounterTop;                   /*< Virtual Page version number read at bottom of page */
-    uint32_t CounterBottom;                /*< Virtual Page version number read at top of page */
+    uint32_t CounterTop;                   /*< Virtual Page version number read at offset 0 of page */
+    uint32_t CounterBottom;                /*< Virtual Page version number read at end of page */
 } NVM_VirtualPageProperties_t;
 
 typedef struct NVM_ErasePageCmdStatus_tag

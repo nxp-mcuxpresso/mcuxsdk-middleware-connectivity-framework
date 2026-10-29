@@ -1476,14 +1476,6 @@ NVM_STATIC NVM_Status_t __NvEraseEntryFromStorage(uint16_t entryId, uint16_t tab
 }
 #endif /* gNvTableKeptInRam_d */
 
-/******************************************************************************
- * Name: NvIsRamTableUpdated
- * Description: Checks if the the NV table from RAM memory has changed since
- *              last system reset (e.g. via an OTA transfer)
- * Parameter(s): -
- * Return: TRUE if the NV RAM table has been changed / FALSE otherwise
- ******************************************************************************/
-
 /*!
  * \brief Helper: check whether a single flash NVM entry differs from its RAM counterpart.
  *
@@ -1540,7 +1532,13 @@ NVM_STATIC bool_t NvCheckEntryChanged(const NVM_EntryInfo_t *entryInfo, bool_t *
     }
     return idFound;
 }
-
+/******************************************************************************
+ * \brief Checks for changes in the NV table in RAM.
+ *
+ * Check since last system reset (e.g. via an OTA transfer).
+ *
+ * \return  TRUE if the NV RAM table has been changed, FALSE otherwise
+ ******************************************************************************/
 NVM_STATIC bool_t NvIsRamTableUpdated(void)
 {
     /* HIS_LEVEL: inner comparison logic extracted to NvCheckEntryChanged helper. */
@@ -1591,12 +1589,13 @@ NVM_STATIC bool_t NvIsRamTableUpdated(void)
     return ret;
 }
 /******************************************************************************
- * Name: NvGetTableEntry
- * Description: get the NV table entry information stored on FLASH memory
- * Parameter(s): [IN] tblEntryId - table entry ID
- *               [OUT] pDataEntry - a pointer to a memory location where the
- *                                  entry information will be stored
- * Return: TRUE if matching a table entry has been found / FALSE otherwise
+ * \brief  Get the NV table entry information stored on FLASH memory
+ *
+ * \param[in] tblEntryId table entry ID
+ * \param[out] pDataEntry a pointer to a memory where the entry information
+ *  will be stored
+ *
+ * \return TRUE if matching a table entry has been found, FALSE otherwise
  ******************************************************************************/
 NVM_STATIC bool_t NvGetTableEntry(uint16_t tblEntryId, NVM_DataEntry_t *pDataEntry)
 {
@@ -1658,10 +1657,10 @@ NVM_STATIC bool_t NvGetTableEntry(uint16_t tblEntryId, NVM_DataEntry_t *pDataEnt
 }
 
 /******************************************************************************
- * Name: NvGetFlashTableSize
- * Description: Retrieves the size of the NV table
- * Parameter(s): -
- * Return: the NV table size
+ * \brief  Retrieves the size of the NV table.
+ *
+ * Only compiled if gNvUseExtendedFeatureSet_d
+ * \return NV table size in bytes
  ******************************************************************************/
 NVM_STATIC uint16_t NvGetFlashTableSize(void)
 {
@@ -3751,7 +3750,11 @@ NVM_STATIC bool_t IsVirtualPageValid(NVM_VirtualPageProperties_t *v_page)
 /*
  * NvReadPageCounters
  *
- * Read both Top and Bottom page counters for a virtual page.
+ * Read both Top and Bottom page counters for a virtual page:
+ *  - CounterTop: page counter of the page header at offset 0, written last by
+ *    NvSaveRamTable(), it is the commit point of the page,
+ *  - CounterBottom: page counter of the last NVM_TableInfo_t slot of the page,
+ *    written first by NvSaveRamTable().
  *
  */
 NVM_STATIC NVM_Status_t NvReadPageCounters(NVM_VirtualPageID_t pageId)
@@ -3788,76 +3791,71 @@ NVM_STATIC NVM_Status_t NvReadPageCounters(NVM_VirtualPageID_t pageId)
 }
 
 /*
- * NvAttemptToSalvageWhatCanBe
+ * \brief Salvage data from better of two invalid pages
  *
- * If this function is called it means neither pages are valid:
- * To be valid they require:
- *   - contain no ECC fault
- *   - Top counter to be programmed
- *   - Top and Bottom counters to match
+ * Called when neither virtual page is valid. To be valid a page requires:
+ *   - no ECC fault,
+ *   - a programmed (non blank) Top counter,
+ *   - matching Top and Bottom counters.
  *
+ * Among the pages that can still be salvaged, select the one holding the
+ * greatest Top counter, i.e. the most recently committed page. A page can be
+ * salvaged if its Top counter could be read (not 0, see NvReadPageCounters())
+ * and is programmed (not blank). With the extended feature set, its page header
+ * must also hold the NV table marker. On equal Top counters, the page whose
+ * Bottom counter matches is preferred. The readable records of the selected
+ * page are then copied to the other page.
+ * If no page can be salvaged, mNvActivePageId is left unchanged
+ * (gVirtualPageNone_c) and the caller formats the NVM.
+ *
+ * \return status of returned by underlying NvCopyPage
  */
 NVM_STATIC NVM_Status_t NvAttemptToSalvageWhatCanBe(void)
 {
-    NVM_VirtualPageProperties_t *cur_pg, *other_pg;
-    NVM_Status_t                 status = gNVM_OK_c;
-    bool_t                       ret    = FALSE;
+    NVM_Status_t        status       = gNVM_OK_c;
+    NVM_VirtualPageID_t best_pg_id   = gVirtualPageNone_c;
+    uint32_t            best_top     = 0U;
+    bool_t              best_matches = FALSE;
 
     for (uint8_t pg_id = (uint8_t)gFirstVirtualPage_c; pg_id < gVirtualPageNb_c; pg_id++)
     {
-        NVM_VirtualPageID_t other_pg_id = (NVM_VirtualPageID_t)(uint8_t)(((uint8_t)pg_id + 1U) % 2U);
-        cur_pg                          = &mNvVirtualPageProperty[pg_id];
-        other_pg                        = &mNvVirtualPageProperty[other_pg_id];
-        if (cur_pg->has_ecc_faults)
-        {
-            if ((cur_pg->CounterTop != ~0UL) && (cur_pg->CounterTop == cur_pg->CounterBottom))
-            {
-                if (((other_pg->CounterTop != ~0UL) && (other_pg->CounterTop == other_pg->CounterBottom)))
-                {
-                    /* must mean that other_pg has_ecc_faults otherwise it would have been valid */
-                    if (other_pg->CounterTop > cur_pg->CounterTop)
-                    {
-                        mNvActivePageId = other_pg_id;
-                        mNvPageCounter  = other_pg->CounterTop;
-                        ret             = TRUE;
-                        break;
-                    }
-                }
-                else
-                {
-                    mNvActivePageId = (NVM_VirtualPageID_t)pg_id;
-                    mNvPageCounter  = cur_pg->CounterTop;
-                    ret             = TRUE;
-                    break;
-                }
-            }
-            else
-            {
-                /* One of the page counters may have been corrupted or bottom counter programming may have failed */
-#if gNvUseExtendedFeatureSet_d
-                if (cur_pg->CounterTop != 0U) /* Could be read (no ECC fault on it) */
-                {
-                    NVM_TableInfo_t tbInfo;
+        NVM_VirtualPageProperties_t *cur_pg = &mNvVirtualPageProperty[pg_id];
+        bool_t                       counters_match;
 
-                    if (NV_PartitionReadAtOffset((NVM_VirtualPageID_t)pg_id, 0U, (uint8_t *)&tbInfo,
-                                                 sizeof(NVM_TableInfo_t)) == gNVM_OK_c)
-                    {
-                        if ((tbInfo.u.fields.NvTableMarker == gNvTableMarker_c) &&
-                            (tbInfo.u.fields.NvTableVersion == gNvFlashTableVersion_c))
-                        {
-                            mNvActivePageId = (NVM_VirtualPageID_t)pg_id;
-                            mNvPageCounter  = cur_pg->CounterTop;
-                            ret             = TRUE;
-                            break;
-                        }
-                    }
-                }
-#endif
+        /* 0: Top counter could not be read, blank: page copy never committed */
+        if ((cur_pg->CounterTop == 0U) || (cur_pg->CounterTop == gPageCounterMaxValue_c))
+        {
+            continue;
+        }
+#if gNvUseExtendedFeatureSet_d
+        {
+            NVM_TableInfo_t tbInfo;
+
+            /* the page header must be readable and hold the NV table marker */
+            if ((NV_PartitionReadAtOffset((NVM_VirtualPageID_t)pg_id, 0U, (uint8_t *)&tbInfo,
+                                          sizeof(NVM_TableInfo_t)) != gNVM_OK_c) ||
+                (tbInfo.u.fields.NvTableMarker != gNvTableMarker_c) ||
+                (tbInfo.u.fields.NvTableVersion != gNvFlashTableVersion_c))
+            {
+                continue;
             }
         }
+#endif
+        counters_match = (cur_pg->CounterTop == cur_pg->CounterBottom) ? TRUE : FALSE;
+
+        if ((best_pg_id == gVirtualPageNone_c) || (cur_pg->CounterTop > best_top) ||
+            ((cur_pg->CounterTop == best_top) && counters_match && !best_matches))
+        {
+            best_pg_id   = (NVM_VirtualPageID_t)pg_id;
+            best_top     = cur_pg->CounterTop;
+            best_matches = counters_match;
+        }
     } /* for */
-    if (ret)
+
+    if (best_pg_id != gVirtualPageNone_c)
     {
+        mNvActivePageId = best_pg_id;
+        mNvPageCounter  = best_top;
 #if gNvUseExtendedFeatureSet_d
         /* get the size of the NV table stored in FLASH memory */
         mNvTableSizeInFlash = NvGetFlashTableSize();
@@ -3938,6 +3936,13 @@ NVM_STATIC void NvInitStorageSystem(void)
         }
         else
         {
+            /* Neither page is valid.
+             * An interrupted page copy is not handled here: CounterTop of its
+             * destination page is blank, so NvPostFwUpdateMaintenance() erased that
+             * page, and its source page is still valid unless it holds ECC faults.
+             * A page with ECC faults must not be kept as the active page even if its
+             * counters match: salvage its readable records into the other page.
+             */
             mNvActivePageId = gVirtualPageNone_c;
             (void)NvAttemptToSalvageWhatCanBe();
         }
@@ -4915,15 +4920,15 @@ NVM_STATIC NVM_Status_t NvInternalRecordsUpdate(uint32_t srcMetaOffset,
 }
 
 /******************************************************************************
- * Name: NvInternalDefragmentedCopy
- * Description: Performs defragmentation and copy from the source page to
- *              the destination one
- * Parameter(s): [IN] srcMetaOffset - source page meta offset
- *               [IN] srcTblEntryIdx - source page table entry index
- *               [IN] dstMetaOffset - destination meta address
- *               [IN] dstRecordOffset - destination record offset (to copy to)
- *               [IN] ownerRecordMetaInfo - pointer to the location of a full dataset save
- * Return: the status of the operation
+ * \brief  Performs defragmentation and copy from source page to destination one
+ *
+ * \param[in] srcMetaOffset - source page meta offset
+ * \param[in] srcTblEntryIdx - source page table entry index
+ * \param[in] dstMetaOffset - destination meta address
+ * \param[in] dstRecordOffset - destination record offset (to copy to)
+ * \param[in] ownerRecordMetaInfo - pointer to the location of a full dataset save
+ *
+ * \return status of operation
  *****************************************************************************/
 NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
                                                    uint16_t srcTblEntryIdx,
@@ -4943,17 +4948,17 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
         NVM_VirtualPageID_t  dstPgId             = OTHER_PAGE_ID(mNvActivePageId);
         NVM_RecordMetaInfo_t ownerRecordMetaInfo = {0U};
 
-#if gNvUseExtendedFeatureSet_d
         uint8_t  space_left;
         uint16_t copy_amount;
         uint16_t element_idx          = 0U;
         uint8_t  element_inner_copied = 0U;
-
-        uint16_t        elt_cnt        = 0U;
-        uint16_t        elt_sz         = 0U;
-        uint32_t        max_val        = MIN(mNvTotalPageSize, (uint32_t)UINT16_MAX);
+        uint16_t elt_cnt              = 0U;
+        uint16_t elt_sz               = 0U;
+        uint32_t max_val              = MIN(mNvTotalPageSize, (uint32_t)UINT16_MAX);
+#if gNvUseExtendedFeatureSet_d
         bool_t          fillFromRAM    = FALSE;
         NVM_DataEntry_t flashDataEntry = {0U};
+#endif /* gNvUseExtendedFeatureSet_d */
 
 #if gNvDualImageSupport_d
         NVM_DataEntry_t     *flashDataEntryForSave;
@@ -4987,6 +4992,7 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
 #if gNvDualImageSupport_d
             flashDataEntryForSave = &pNVM_DataTable[srcTblEntryIdx];
 #endif /* gNvDualImageSupport_d */
+#if gNvUseExtendedFeatureSet_d
             /* RAM table was updated */
             if (mNvTableUpdated)
             {
@@ -4999,13 +5005,15 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
                     }
                 }
             }
+#endif /* gNvUseExtendedFeatureSet_d */
         }
+        /* size of the whole dataset to rebuild in the destination page, required with or
+         * without the extended feature set: if left to 0 no record byte would be copied */
         if (NvMultEltSzByNb(elt_cnt, elt_sz, max_val, &size) < 0)
         {
             status = gNVM_Error_c;
             break;
         }
-#endif /* gNvUseExtendedFeatureSet_d */
 
         /* Function used to find all valid single offset value for a dataset, the offset value will be stored in
          * maNvRecordsCpyOffsets */
@@ -5020,7 +5028,6 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
         prog_offset = dstRecordOffset;
         while (size != 0U)
         {
-#if gNvUseExtendedFeatureSet_d
             uint8_t *cpy_to;
             uint8_t *cpy_from;
             uint16_t elt_offset;
@@ -5094,18 +5101,20 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
                     copy_amount  = space_left;
                     full_element = FALSE;
                 }
+#if gNvUseExtendedFeatureSet_d
                 /* copy the rest of the data from the RAM entry */
                 if (fillFromRAM && element_idx >= flashDataEntry.ElementsCount)
                 {
-                    if (NvComputeEltOffset(element_idx, flashDataEntryForSave->ElementSize, element_inner_copied, 0U,
-                                           &elt_offset) < 0)
+                    if (NvComputeEltOffset(element_idx, pNVM_DataTable[srcTblEntryIdx].ElementSize,
+                                           element_inner_copied, 0U, &elt_offset) < 0)
                     {
                         status = gNVM_Error_c;
                         break;
                     }
-                    cpy_from = (uint8_t *)flashDataEntryForSave->pData + elt_offset;
+                    cpy_from = (uint8_t *)pNVM_DataTable[srcTblEntryIdx].pData + elt_offset;
                 }
                 else
+#endif /* gNvUseExtendedFeatureSet_d */
                     /* copy from the owning full record save if no single save offset was found */
                     if (0U == maNvRecordsCpyOffsets[element_idx])
                     {
@@ -5147,7 +5156,6 @@ NVM_STATIC NVM_Status_t NvInternalDefragmentedCopy(uint32_t srcMetaOffset,
                 }
 
             } /* inner while */
-#endif        /* gNvUseExtendedFeatureSet_d */
 
             if (gNVM_OK_c != status)
             {
@@ -5541,20 +5549,19 @@ NVM_STATIC NVM_Status_t NvCopyRecord(uint16_t             *dstMetaOffset,
 }
 
 /******************************************************************************
- * Name: NvCopyPage
- * Description: Copy the active page content to the mirror page. Only the
- *              latest table entries / elements are copied. A merge operation
- *              is performed before copy if an entry has single elements
- *              saved priorly and newer than the table entry. If one or more
- *              elements were singular saved and the NV page doesn't have a
- *              full table entry saved, then the elements are copied as they
- *              are.
- * Parameter(s): [IN] skipEntryId - the entry ID to be skipped when page
- *                                  copy is performed
- * Return: gNVM_InvalidPageID_c - if the source or destination page is not
- *                                valid
- *         gNVM_MetaInfoWriteError_c - if the meta information couldn't be
- *                                     written
+ * \brief Copy most recent version of all records from active page to other page.
+ *
+ * Copy the active page content to the mirror page. Only the latest table entries
+ * and elements are copied.
+ * A merge operation is performed before copy if an entry has single elements
+ * saved priorly and newer than the table entry. If one or more
+ * elements were singular saved and the NV page doesn't have a
+ * full table entry saved, then the elements are copied as they
+ * are. Fragmented records are reassembled by the way.
+ *
+ * \param[in] skipEntryId - the entry ID to be skipped when page copy is performed
+ * \return gNVM_InvalidPageID_c - if the source or destination page is not valid
+ *         gNVM_MetaInfoWriteError_c - if the meta information couldn't be written
  *         gNVM_RecordWriteError_c - if the record couldn't be written
  *         gNVM_Error_c - in case of error(s)
  *         gNVM_OK_c - page copy completed successfully
@@ -5918,9 +5925,13 @@ NVM_STATIC NVM_Status_t NvCopyPage(NvTableEntryId_t skipEntryId)
 
                 /* move to the next meta info */
             }
-            if (gNVM_EccFault_c == status)
+            if ((gNVM_EccFault_c == status) || (gNVM_MetaInfoInvalidError_c == status))
             {
-                /* Ignore bad record if any, they are just skipped but continue */
+                /* Ignore bad record if any, they are just skipped but continue.
+                 * The status of the last parsed meta may still hold a per record error: an ECC
+                 * fault, or an invalid meta (e.g. wrong checksum) of a record superseded by a
+                 * more recent valid write. Such a record is skipped, it must not prevent the copy
+                 * from committing the page counters and the NV table. */
                 status = gNVM_OK_c;
             }
         } /* srcMetaOffset != gNvInvalidMetaOffset_c */
@@ -6065,13 +6076,89 @@ NVM_STATIC NVM_Status_t NvInternalFormat(uint32_t pageCounterValue)
  ******************************************************************************/
 NVM_STATIC NVM_Status_t NvSaveRamTable(NVM_VirtualPageID_t pageId)
 {
-    NVM_Status_t status;
-    uint32_t     write_offset = 0U;
+    NVM_Status_t    status;
+    NVM_TableInfo_t tbInfo;
     assert(NULL != pNVM_DataTable);
     do
     {
-        NVM_TableInfo_t tbInfo;
-        /* write table qualifier start */
+        /* Write order:
+         *  1. CounterBottom (last NVM_TableInfo_t slot of the page)
+         *  2. NV table: entry descriptors then table end marker (extended feature set)
+         *  3. CounterTop (page header at offset 0)
+         * IsVirtualPageValid() requires CounterTop == CounterBottom with a non blank
+         * CounterTop, so CounterTop is the commit point of the page. Writing it last
+         * guarantees that a page seen as valid always holds a complete NV table.
+         * A reset before the CounterTop write leaves CounterTop blank (0xFFFFFFFF):
+         * NvInitStorageSystem() then keeps the other page (last committed state) and
+         * erases this one as an interrupted copy destination.
+         */
+        FLib_MemSet((uint8_t *)&tbInfo, 0xffU, sizeof(NVM_TableInfo_t));
+        tbInfo.u.fields.NvPageCounter = mNvPageCounter;
+#if gNvUseExtendedFeatureSet_d
+        tbInfo.u.fields.NvTableMarker  = mNvTableMarker;
+        tbInfo.u.fields.NvTableVersion = mNvFlashTableVersion;
+#endif
+        /* write page counter bottom first */
+        status = NV_PartitionProgramAtOffset(pageId, mNvTotalPageSize - sizeof(NVM_TableInfo_t), (uint8_t *)&tbInfo,
+                                             sizeof(NVM_TableInfo_t));
+        if (gNVM_OK_c != status)
+        {
+            break;
+        }
+#if gNvUseExtendedFeatureSet_d
+        {
+            /* the NV table is located right after the page header holding CounterTop */
+            uint32_t write_offset = sizeof(NVM_TableInfo_t);
+
+#if gNvDualImageSupport_d
+            status = NvSaveAllDataSetEntry(pageId, &write_offset);
+            if (gNVM_OK_c != status)
+            {
+                break;
+            }
+#else  /* gNvDualImageSupport_d */
+            for (uint16_t idx = 0U; idx < mNVM_DataTableNbEntries; idx++)
+            {
+                NVM_EntryInfo_t entryInfo;
+                /* write data entry ID */
+                NvInitializeEntryInfo(&entryInfo, 0xffU);
+                /* Create empty entries so as to 'pre-reserve the space for table entries */
+                entryInfo.u.fields.NvDataEntryID   = pNVM_DataTable[idx].DataEntryID;
+                entryInfo.u.fields.NvDataEntryType = pNVM_DataTable[idx].DataEntryType;
+                entryInfo.u.fields.NvElementsCount = pNVM_DataTable[idx].ElementsCount;
+                entryInfo.u.fields.NvElementSize   = pNVM_DataTable[idx].ElementSize;
+
+                status =
+                    NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&entryInfo, sizeof(NVM_EntryInfo_t));
+                if (gNVM_OK_c != status)
+                {
+                    break;
+                }
+                /* increment address */
+                write_offset += sizeof(NVM_EntryInfo_t);
+            }
+            /* We may have exited the for loop with an error status */
+            if (gNVM_OK_c != status)
+            {
+                break;
+            }
+#endif /* gNvDualImageSupport_d */
+
+            FLib_MemSet((uint8_t *)&tbInfo, 0xffU, sizeof(NVM_TableInfo_t));
+            tbInfo.u.fields.NvPageCounter  = 0U;
+            tbInfo.u.fields.NvTableMarker  = mNvTableMarker;
+            tbInfo.u.fields.NvTableVersion = 0U;
+            /* write table qualifier end, the rest 6 bytes are left 0x00 */
+            status = NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&tbInfo, sizeof(NVM_TableInfo_t));
+            if (gNVM_OK_c != status)
+            {
+                break;
+            }
+        }
+#endif /* gNvUseExtendedFeatureSet_d */
+
+        /* write table qualifier start: page counter, table marker, table version top.
+         * CounterTop is written last, it commits the page. */
         FLib_MemSet((uint8_t *)&tbInfo, 0xffU, sizeof(NVM_TableInfo_t));
         /* Page counter exists whether gNvUseExtendedFeatureSet_d is defined or not */
         tbInfo.u.fields.NvPageCounter = mNvPageCounter;
@@ -6079,68 +6166,7 @@ NVM_STATIC NVM_Status_t NvSaveRamTable(NVM_VirtualPageID_t pageId)
         tbInfo.u.fields.NvTableMarker  = mNvTableMarker;
         tbInfo.u.fields.NvTableVersion = mNvFlashTableVersion;
 #endif
-        /*write page counter, table marker, table version top*/
-        status = NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&tbInfo, sizeof(NVM_TableInfo_t));
-        if (gNVM_OK_c != status)
-        {
-            break;
-        }
-#if gNvUseExtendedFeatureSet_d
-        write_offset += sizeof(NVM_TableInfo_t);
-
-#if gNvDualImageSupport_d
-        status = NvSaveAllDataSetEntry(pageId, &write_offset);
-        if (gNVM_OK_c != status)
-        {
-            break;
-        }
-#else  /* gNvDualImageSupport_d */
-        for (uint16_t idx = 0U; idx < mNVM_DataTableNbEntries; idx++)
-        {
-            NVM_EntryInfo_t entryInfo;
-            /* write data entry ID */
-            NvInitializeEntryInfo(&entryInfo, 0xffU);
-            /* Create empty entries so as to 'pre-reserve the space for table entries */
-            entryInfo.u.fields.NvDataEntryID   = pNVM_DataTable[idx].DataEntryID;
-            entryInfo.u.fields.NvDataEntryType = pNVM_DataTable[idx].DataEntryType;
-            entryInfo.u.fields.NvElementsCount = pNVM_DataTable[idx].ElementsCount;
-            entryInfo.u.fields.NvElementSize   = pNVM_DataTable[idx].ElementSize;
-
-            status = NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&entryInfo, sizeof(NVM_EntryInfo_t));
-            if (gNVM_OK_c != status)
-            {
-                break;
-            }
-            /* increment address */
-            write_offset += sizeof(NVM_EntryInfo_t);
-
-            /* increment table entry index */
-        }
-        /* We may have exited the for loop with an error status */
-        if (gNVM_OK_c != status)
-        {
-            break;
-        }
-#endif /* gNvDualImageSupport_d */
-
-        FLib_MemSet((uint8_t *)&tbInfo, 0xffU, sizeof(NVM_TableInfo_t));
-        tbInfo.u.fields.NvPageCounter = 0U;
-#if gNvUseExtendedFeatureSet_d
-        tbInfo.u.fields.NvTableMarker  = mNvTableMarker;
-        tbInfo.u.fields.NvTableVersion = 0U;
-#endif
-        /* write table qualifier end, the rest 6 bytes are left 0x00 */
-        status = NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&tbInfo, sizeof(NVM_TableInfo_t));
-        if (gNVM_OK_c != status)
-        {
-            break;
-        }
-#endif
-        /*write page counter bottom*/
-        FLib_MemSet((uint8_t *)&tbInfo, 0xffU, sizeof(NVM_TableInfo_t));
-        tbInfo.u.fields.NvPageCounter = mNvPageCounter;
-        write_offset                  = mNvTotalPageSize - sizeof(NVM_TableInfo_t);
-        status = NV_PartitionProgramAtOffset(pageId, write_offset, (uint8_t *)&tbInfo, sizeof(NVM_TableInfo_t));
+        status = NV_PartitionProgramAtOffset(pageId, 0U, (uint8_t *)&tbInfo, sizeof(NVM_TableInfo_t));
     } while (FALSE);
 
     return status;
