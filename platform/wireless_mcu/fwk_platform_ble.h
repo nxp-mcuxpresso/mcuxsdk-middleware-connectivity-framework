@@ -52,6 +52,14 @@
  */
 typedef void (*platform_hci_log_cb_t)(uint8_t packet_type, const uint8_t *data, uint16_t len, bool is_rx);
 
+/*!
+ * \brief Attack detection callback for received HCI messages
+ *
+ * \param[in] data pointer to HCI packet payload (including packet type byte)
+ * \param[in] len length of payload
+ */
+typedef void (*platform_sw_attack_detection_cb_t)(uint8_t *data, uint16_t len);
+
 /* -------------------------------------------------------------------------- */
 /*                              Public prototypes                             */
 /* -------------------------------------------------------------------------- */
@@ -143,6 +151,16 @@ int PLATFORM_SendHciVendorEvent(uint8_t *data, uint32_t len);
  * \param[in] cb callback to be registered, NULL to unregister
  */
 void PLATFORM_RegisterHciLogCallback(platform_hci_log_cb_t cb);
+
+/*!
+ * \brief Register HCI software attack detection callback
+ *
+ * \details This callback will be invoked for every received HCI packet.
+ *          Can be used by upper layers (application) to handle attack detection specific actions.
+ *
+ * \param[in] cb callback to be registered, NULL to unregister
+ */
+void PLATFORM_RegisterSwAttackDetectionCallback(platform_sw_attack_detection_cb_t cb);
 
 /* -------------------------------------------------------------------------- */
 /*                           PLATFORM BLE utils APIs                          */

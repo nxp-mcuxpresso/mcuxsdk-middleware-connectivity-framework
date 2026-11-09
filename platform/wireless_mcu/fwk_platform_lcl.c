@@ -25,6 +25,9 @@
 #if defined(FWK_KW43_MCXW70_FAMILIES) && (FWK_KW43_MCXW70_FAMILIES == 1)
 #include "nxp_xcvr_trim.h"
 #endif /* defined(FWK_KW43_MCXW70_FAMILIES) && (FWK_KW43_MCXW70_FAMILIES == 1) */
+#if defined(gHadmAttackDetectionEnable_d) && (gHadmAttackDetectionEnable_d > 0)
+#include "hadm_attack_detection.h"
+#endif
 
 /*******************************************************************************
  * Private macros
@@ -870,6 +873,11 @@ uint8_t PLATFORM_InitLcl(void)
         }
     }
 #endif /* defined(FWK_KW43_MCXW70_FAMILIES) && (FWK_KW43_MCXW70_FAMILIES == 1) */
+
+#if defined(gHadmAttackDetectionEnable_d) && (gHadmAttackDetectionEnable_d > 0)
+    /* Initialize CS Attack Detection buffer and register callbacks */
+    hadm_attack_detection_init();
+#endif
 
     /* Release wake up to NBU */
     PLATFORM_RemoteActiveRel();

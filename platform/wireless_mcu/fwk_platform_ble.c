@@ -91,6 +91,9 @@ typedef struct
 /* HCI logging callback - registered by upper layers (DBG module or application) */
 static platform_hci_log_cb_t platform_hci_log_cb = NULL;
 
+/* Attack detection callback - registered by upper layers */
+static platform_sw_attack_detection_cb_t platform_sw_attack_detection_cb = NULL;
+
 /* -------------------------------------------------------------------------- */
 /*                             Private prototypes                             */
 /* -------------------------------------------------------------------------- */
@@ -370,6 +373,11 @@ void PLATFORM_GetBDAddr(uint8_t *bleDeviceAddress)
 }
 #endif
 
+void PLATFORM_RegisterSwAttackDetectionCallback(platform_sw_attack_detection_cb_t cb)
+{
+    platform_sw_attack_detection_cb = cb;
+}
+
 /* -------------------------------------------------------------------------- */
 /*                              Private functions                             */
 /* -------------------------------------------------------------------------- */
@@ -467,6 +475,10 @@ static hal_rpmsg_return_status_t PLATFORM_HciRpmsgRxCallback(void *param, uint8_
             }
         }
 #else
+        if (platform_sw_attack_detection_cb != NULL)
+        {
+            platform_sw_attack_detection_cb(data, (uint16_t)(len - 1U));
+        }
         hci_rx_callback(data[0], &data[1], (uint16_t)(len - 1U));
 
 #ifdef SERIAL_BTSNOOP
@@ -503,6 +515,10 @@ static void PLATFORM_HciRxWorkHandler(fwk_work_t *work)
         /* The message length must be greater than 2, otherwise it's invalid */
         if ((hci_rx_data.data != NULL) && (hci_rx_data.len >= 2U) && (hci_rx_data.len <= HCI_MAX_LEN))
         {
+            if (platform_sw_attack_detection_cb != NULL)
+            {
+                platform_sw_attack_detection_cb(hci_rx_data.data, (uint16_t)(hci_rx_data.len - 1U));
+            }
             hci_rx_callback(hci_rx_data.data[0], &hci_rx_data.data[1], (uint16_t)(hci_rx_data.len - 1U));
 
 #ifdef SERIAL_BTSNOOP
