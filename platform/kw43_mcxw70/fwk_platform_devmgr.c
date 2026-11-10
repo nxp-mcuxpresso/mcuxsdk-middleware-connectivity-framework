@@ -503,12 +503,20 @@ int PLATFORM_DEVMGR_Get32MHzTrim(uint8_t *pOutTrim)
         }
 
         /* The 32 MHz crystal trim (XTAL capacitance) is carried in the CFPA
-         * store. An erased (0xFF) field means the trim is unprovisioned. */
+         * store as (DEVMGR_32MCAP_TRIM_IS_VALID | value). The CFPA getter
+         * decodes it and returns DEVMGR_BLANK_BYTE when the field is not
+         * provisioned (erased 0xFF, or 0x00 written by the ROM bootloader). */
         trim = PLATFORM_DevMgrGetCfpaXtal32MHzCfg();
         if (trim == DEVMGR_BLANK_BYTE)
         {
             *pOutTrim = DEVMGR_BLANK_BYTE;
             status    = DEVMGR_Blank_c;
+            break;
+        }
+        if (trim > PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL)
+        {
+            *pOutTrim = DEVMGR_BLANK_BYTE;
+            status    = DEVMGR_Error_c;
             break;
         }
 
@@ -523,20 +531,29 @@ int PLATFORM_DEVMGR_Set32MHzTrim(uint8_t trim)
 {
     int status;
 
-    /* Per the DevMgr spec, a set that would not change the stored value is a
-     * no-op: if the CFPA field already holds the requested value, return
-     * success without programming CFPA (which would otherwise erase/commit and
-     * reset the device). */
-    if (PLATFORM_DevMgrGetCfpaXtal32MHzCfg() == trim)
+    do
     {
-        status = DEVMGR_Success_c;
-    }
-    else
-    {
+        if (trim > PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL)
+        {
+            /* If value exceeds maximum return error */
+            status = DEVMGR_Error_c;
+            break;
+        }
+
+        /* Per the DevMgr spec, a set that would not change the stored value is a
+         * no-op: if the CFPA field already holds the requested value, return
+         * success without programming CFPA (which would otherwise erase/commit and
+         * reset the device). */
+        if (PLATFORM_DevMgrGetCfpaXtal32MHzCfg() == trim)
+        {
+            status = DEVMGR_Success_c;
+            break;
+        }
+
         /* Note: a successful CFPA commit resets the device (see
          * PLATFORM_DevMgrCommitZone), so this call may not return. */
         status = s_CfpaStatusToDevMgr(PLATFORM_DevMgrSetCfpaXtal32MHzCfg(trim));
-    }
+    } while (false);
 
     return status;
 }
@@ -555,7 +572,8 @@ int PLATFORM_DEVMGR_Get32kHzTrim(uint8_t *pOutCap)
         }
 
         /* The 32 kHz crystal load-capacitance trim is carried in the CFPA
-         * store. An erased (0xFF) field means the trim is unprovisioned. */
+         * store as (DEVMGR_32KCAP_LOAD_IS_VALID | value). The CFPA getter
+         * returns DEVMGR_BLANK_BYTE when the field is not provisioned. */
         cap = PLATFORM_DevMgrGetCfpaXtal32kHzCfg();
         if (cap == DEVMGR_BLANK_BYTE)
         {
@@ -563,7 +581,12 @@ int PLATFORM_DEVMGR_Get32kHzTrim(uint8_t *pOutCap)
             status   = DEVMGR_Blank_c;
             break;
         }
-
+        if (cap > PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL)
+        {
+            *pOutCap = DEVMGR_BLANK_BYTE;
+            status   = DEVMGR_Error_c;
+            break;
+        }
         *pOutCap = cap;
         status   = DEVMGR_Success_c;
     } while (false);
@@ -575,20 +598,27 @@ int PLATFORM_DEVMGR_Set32kHzTrim(uint8_t cap)
 {
     int status;
 
-    /* Per the DevMgr spec, a set that would not change the stored value is a
-     * no-op: if the CFPA field already holds the requested value, return
-     * success without programming CFPA (which would otherwise erase/commit and
-     * reset the device). */
-    if (PLATFORM_DevMgrGetCfpaXtal32kHzCfg() == cap)
+    do
     {
-        status = DEVMGR_Success_c;
-    }
-    else
-    {
+        if (cap > PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL)
+        {
+            /* If value exceeds maximum return error */
+            status = DEVMGR_Error_c;
+            break;
+        }
+        /* Per the DevMgr spec, a set that would not change the stored value is a
+         * no-op: if the CFPA field already holds the requested value, return
+         * success without programming CFPA (which would otherwise erase/commit and
+         * reset the device). */
+        if (PLATFORM_DevMgrGetCfpaXtal32kHzCfg() == cap)
+        {
+            status = DEVMGR_Success_c;
+            break;
+        }
         /* Note: a successful CFPA commit resets the device (see
          * PLATFORM_DevMgrCommitZone), so this call may not return. */
         status = s_CfpaStatusToDevMgr(PLATFORM_DevMgrSetCfpaXtal32kHzCfg(cap));
-    }
+    } while (false);
 
     return status;
 }

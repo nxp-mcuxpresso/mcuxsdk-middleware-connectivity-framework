@@ -8,8 +8,8 @@
 #define FWK_PLATFORM_IFR_H_
 
 /*!
- * @file fwk_platform_ifr.h
- * @brief DEVMGR (Flash Boot Device Configuration) IFR0 zone accessor engine
+ * \file fwk_platform_ifr.h
+ * \brief DEVMGR (Flash Boot Device Configuration) IFR0 zone accessor engine
  *        for KW43/MCXW70.
  *
  * Provides getters and setters for:
@@ -101,7 +101,7 @@ extern "C" {
 /* -------------------------------------------------------------------------- */
 
 /*!
- * @brief Identifies which zone to open for a transactional write session.
+ * \brief Identifies which zone to open for a transactional write session.
  */
 typedef enum _fbdc_zone_id
 {
@@ -115,26 +115,26 @@ typedef enum _fbdc_zone_id
 /* -------------------------------------------------------------------------- */
 
 /*!
- * @brief Open a zone for batched modification.
+ * \brief Open a zone for batched modification.
  *
  * Acquires the DEVMGR mutex, loads the zone content from the DEVCFG read-only
  * mirror into the static RAM overlay buffer and marks the zone as open.
  * Subsequent getter calls return values from the RAM overlay; setter calls
  * update only the RAM overlay.
  *
- * @param[in] zone_id   Zone to open (@ref fbdc_zone_id_t).
- * @param[in] timeout_ms  Mutex acquisition timeout in milliseconds.
+ * \param[in] zone_id   Zone to open (@ref fbdc_zone_id_t).
+ * \param[in] timeout_ms  Mutex acquisition timeout in milliseconds.
  *                        Pass 0 to poll without blocking.
  *
- * @return DEVMGR_STATUS_OK on success.
- * @return DEVMGR_STATUS_ERR_BUSY   if the mutex could not be acquired within
+ * \return DEVMGR_STATUS_OK on success.
+ * \return DEVMGR_STATUS_ERR_BUSY   if the mutex could not be acquired within
  *                                @p timeout_ms.
- * @return DEVMGR_STATUS_ERR_STATE  if a zone is already open.
+ * \return DEVMGR_STATUS_ERR_STATE  if a zone is already open.
  */
 int PLATFORM_DevMgrOpenZone(fbdc_zone_id_t zone_id, uint32_t timeout_ms);
 
 /*!
- * @brief Commit a previously opened zone to the IFR0 DEVMGR scratch sector.
+ * \brief Commit a previously opened zone to the IFR0 DEVMGR scratch sector.
  *
  * Programs the scratch sector phrase-by-phrase:
  *  - Phrases outside the modified zone are sourced from the DEVCFG mirror.
@@ -145,19 +145,19 @@ int PLATFORM_DevMgrOpenZone(fbdc_zone_id_t zone_id, uint32_t timeout_ms);
  * On return (success or failure) the zone is closed and the mutex released.
  * \note This function never returns as it provokes an intentional system reset.
  *
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrCommitZone(void);
 
 /*!
- * @brief Abort a previously opened zone without programming flash.
+ * \brief Abort a previously opened zone without programming flash.
  *
  * Discards the RAM overlay and releases the mutex.
  */
 void PLATFORM_DevMgrAbortZone(void);
 
 /*!
- * @brief Erase scratch sector under mutex protection.
+ * \brief Erase scratch sector under mutex protection.
  *
  * \note : Does nothing if mutex is already taken.
  */
@@ -168,23 +168,23 @@ int PLATFORM_DevMgrEraseSector(void);
 /* -------------------------------------------------------------------------- */
 
 /*!
- * @brief Read the full CFPA zone.
+ * \brief Read the full CFPA zone.
  *
  * Reads from the RAM overlay if the CFPA zone is currently open, otherwise
  * reads directly from the DEVCFG flash mirror.
  *
- * @param[out] dst   Caller-allocated @ref cfpa_zone_t buffer.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
+ * \param[out] dst   Caller-allocated @ref cfpa_zone_t buffer.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
  */
 int PLATFORM_DevMgrGetCfpaZone(cfpa_zone_t *dst);
 
 /*!
- * @brief Write a complete new CFPA zone image (single-operation convenience).
+ * \brief Write a complete new CFPA zone image (single-operation convenience).
  *
  * Equivalent to Open(kDevMgrZone_Cfpa) + copy @p src into overlay + Commit.
  *
- * @param[in] src   Pointer to the new @ref cfpa_zone_t data.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] src   Pointer to the new @ref cfpa_zone_t data.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetCfpaZone(const cfpa_zone_t *src);
 
@@ -193,37 +193,57 @@ int PLATFORM_DevMgrSetCfpaZone(const cfpa_zone_t *src);
 uint32_t PLATFORM_DevMgrGetCfpaHeader(void);
 
 /*!
- * @brief Get customer BLE MAC address (6 bytes).
- * @param[out] buf  Output buffer (must be at least 6 bytes).
- * @param[in]  len  Buffer length (must be 6).
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \brief Get customer BLE MAC address (6 bytes).
+ * \param[out] buf  Output buffer (must be at least 6 bytes).
+ * \param[in]  len  Buffer length (must be 6).
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrGetCfpaCustBleMacAddr(uint8_t *buf, uint8_t len);
 
 /*!
- * @brief Get customer IEEE 802.15.4 MAC address (8 bytes).
- * @param[out] buf  Output buffer (must be at least 8 bytes).
- * @param[in]  len  Buffer length (must be 8).
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \brief Get customer IEEE 802.15.4 MAC address (8 bytes).
+ * \param[out] buf  Output buffer (must be at least 8 bytes).
+ * \param[in]  len  Buffer length (must be 8).
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrGetCfpaCust802154MacAddr(uint8_t *buf, uint8_t len);
 
 /*!
- * @brief Get XTAL 32kHz configuration.
- * @return XTAL 32kHz trim value.
+ * \brief Decode a raw CFPA xtal_32kHz_cfg byte.
+ * Pure function (no flash access), used by the getter and by unit tests.
+ * \param[in] raw  Raw CFPA field byte.
+ * \return Decoded capacitance load (0..DEVMGR_32KCAP_LOAD_VALUE_MASK), or
+ *         DEVMGR_BLANK_BYTE when bits [7:6] are not 'b10' or bits [5:4] are set.
+ */
+uint8_t PLATFORM_DevMgrDecodeXtal32kHzCfg(uint8_t raw);
+
+/*!
+ * \brief Decode a raw CFPA xtal_32MHz_cfg byte.
+ * Pure function (no flash access), used by the getter and by unit tests.
+ * \param[in] raw  Raw CFPA field byte.
+ * \return Decoded capacitance trim (0..DEVMGR_32MCAP_TRIM_VALUE_MASK), or
+ *         DEVMGR_BLANK_BYTE when bits [7:6] are not 'b10'.
+ */
+uint8_t PLATFORM_DevMgrDecodeXtal32MHzCfg(uint8_t raw);
+
+/*!
+ * \brief Get XTAL 32kHz configuration.
+ * \return Decoded XTAL 32kHz capacitance load (0..DEVMGR_32KCAP_LOAD_VALUE_MASK),
+ *         or DEVMGR_BLANK_BYTE when the CFPA field is not provisioned.
  */
 uint8_t PLATFORM_DevMgrGetCfpaXtal32kHzCfg(void);
 
 /*!
- * @brief Get XTAL 32MHz configuration.
- * @return XTAL 32MHz capacitance value.
+ * \brief Get XTAL 32MHz configuration.
+ * \return Decoded XTAL 32MHz capacitance trim (0..DEVMGR_32MCAP_TRIM_VALUE_MASK),
+ *         or DEVMGR_BLANK_BYTE when the CFPA field is not provisioned.
  */
 uint8_t PLATFORM_DevMgrGetCfpaXtal32MHzCfg(void);
 
 /* -- Individual CFPA field setters ---------------------------------------- */
 
 /*!
- * @brief Individual CFPA field setters : Update a single CFPA field.
+ * \brief Individual CFPA field setters : Update a single CFPA field.
  *
  * If the CFPA zone is open, updates the RAM overlay only (no flash write).
  * If the zone is not open, performs Open + modify + Commit as a single
@@ -231,32 +251,36 @@ uint8_t PLATFORM_DevMgrGetCfpaXtal32MHzCfg(void);
  */
 
 /*!
- * @brief Set customer BLE MAC address (6 bytes).
- * @param[in] buf  Source buffer containing MAC address.
- * @param[in] len  Buffer length (must be 6).
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \brief Set customer BLE MAC address (6 bytes).
+ * \param[in] buf  Source buffer containing MAC address.
+ * \param[in] len  Buffer length (must be 6).
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrSetCfpaCustBleMacAddr(const uint8_t *buf, uint8_t len);
 
 /*!
- * @brief Set customer IEEE 802.15.4 MAC address (8 bytes).
- * @param[in] buf  Source buffer containing MAC address.
- * @param[in] len  Buffer length (must be 8).
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \brief Set customer IEEE 802.15.4 MAC address (8 bytes).
+ * \param[in] buf  Source buffer containing MAC address.
+ * \param[in] len  Buffer length (must be 8).
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrSetCfpaCust802154MacAddr(const uint8_t *buf, uint8_t len);
 
 /*!
- * @brief Set XTAL 32kHz configuration.
- * @param[in] val  XTAL 32kHz trim value.
- * @return DEVMGR_STATUS_OK on success.
+ * \brief Set XTAL 32kHz configuration.
+ * The value is stored as (DEVMGR_32KCAP_LOAD_IS_VALID | val) in CFPA.
+ * \param[in] val  XTAL 32kHz capacitance load, 0..DEVMGR_32KCAP_LOAD_VALUE_MASK.
+ * \return DEVMGR_STATUS_OK on success, DEVMGR_STATUS_ERR_PARAM if val is out
+ *         of range, or a negative CFPA write error code.
  */
 int PLATFORM_DevMgrSetCfpaXtal32kHzCfg(uint8_t val);
 
 /*!
- * @brief Set XTAL 32MHz configuration.
- * @param[in] val  XTAL 32MHz capacitance value.
- * @return DEVMGR_STATUS_OK on success.
+ * \brief Set XTAL 32MHz configuration.
+ * The value is stored as (DEVMGR_32MCAP_TRIM_IS_VALID | val) in CFPA.
+ * \param[in] val  XTAL 32MHz capacitance trim, 0..DEVMGR_32MCAP_TRIM_VALUE_MASK.
+ * \return DEVMGR_STATUS_OK on success, DEVMGR_STATUS_ERR_PARAM if val is out
+ *         of range, or a negative CFPA write error code.
  */
 int PLATFORM_DevMgrSetCfpaXtal32MHzCfg(uint8_t val);
 
@@ -265,21 +289,21 @@ int PLATFORM_DevMgrSetCfpaXtal32MHzCfg(uint8_t val);
 /* -------------------------------------------------------------------------- */
 
 /*!
- * @brief Read the full CMPA zone.
+ * \brief Read the full CMPA zone.
  *
  * Reads from the RAM overlay if the CMPA zone is currently open, otherwise
  * reads directly from the DEVCFG flash mirror.
  *
- * @param[out] dst   Caller-allocated @ref cmpa_zone_t buffer.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
+ * \param[out] dst   Caller-allocated @ref cmpa_zone_t buffer.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
  */
 int PLATFORM_DevMgrGetCmpaZone(cmpa_zone_t *dst);
 
 /*!
- * @brief Write a complete new CMPA zone image (single-operation convenience).
+ * \brief Write a complete new CMPA zone image (single-operation convenience).
  *
- * @param[in] src   Pointer to the new @ref cmpa_zone_t data.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] src   Pointer to the new @ref cmpa_zone_t data.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetCmpaZone(const cmpa_zone_t *src);
 
@@ -299,64 +323,64 @@ int PLATFORM_DevMgrSetCmpaZone(const cmpa_zone_t *src);
 /* -- Individual FW Update image address getters ---------------------------- */
 
 /*!
- * @brief Get the NBU recovery image address.
+ * \brief Get the NBU recovery image address.
  *
- * @return The stored NBU recovery image address.
+ * \return The stored NBU recovery image address.
  */
 uint32_t PLATFORM_DevMgrGetNbuRecoveryImgAddr(void);
 
 /*!
- * @brief Get the NBU update image address.
+ * \brief Get the NBU update image address.
  *
- * @return The stored NBU update image address.
+ * \return The stored NBU update image address.
  */
 uint32_t PLATFORM_DevMgrGetNbuUpdateImgAddr(void);
 
 /*!
- * @brief Get the CPU0 recovery image address.
+ * \brief Get the CPU0 recovery image address.
  *
- * @return The stored CPU0 recovery image address.
+ * \return The stored CPU0 recovery image address.
  */
 uint32_t PLATFORM_DevMgrGetCpu0RecoveryImgAddr(void);
 
 /*!
- * @brief Get the CPU0 update image address.
+ * \brief Get the CPU0 update image address.
  *
- * @return The stored CPU0 update image address.
+ * \return The stored CPU0 update image address.
  */
 uint32_t PLATFORM_DevMgrGetCpu0UpdateImgAddr(void);
 
 /* -- Individual FW Update image address setters ---------------------------- */
 
 /*!
- * @brief Set the NBU recovery image address.
+ * \brief Set the NBU recovery image address.
  *
- * @param[in] val   New NBU recovery image address.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] val   New NBU recovery image address.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetNbuRecoveryImgAddr(uint32_t val);
 
 /*!
- * @brief Set the NBU update image address.
+ * \brief Set the NBU update image address.
  *
- * @param[in] val   New NBU update image address.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] val   New NBU update image address.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetNbuUpdateImgAddr(uint32_t val);
 
 /*!
- * @brief Set the CPU0 recovery image address.
+ * \brief Set the CPU0 recovery image address.
  *
- * @param[in] val   New CPU0 recovery image address.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] val   New CPU0 recovery image address.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetCpu0RecoveryImgAddr(uint32_t val);
 
 /*!
- * @brief Set the CPU0 update image address.
+ * \brief Set the CPU0 update image address.
  *
- * @param[in] val   New CPU0 update image address.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] val   New CPU0 update image address.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetCpu0UpdateImgAddr(uint32_t val);
 
@@ -365,69 +389,69 @@ int PLATFORM_DevMgrSetCpu0UpdateImgAddr(uint32_t val);
 /* -------------------------------------------------------------------------- */
 
 /*!
- * @brief Read the full CMPA customer-defined zone.
+ * \brief Read the full CMPA customer-defined zone.
  *
  * Reads from the RAM overlay if kDevMgrZone_CmpaCustomer is open, otherwise from
  * the DEVCFG flash mirror.
  *
- * @param[out] dst  Caller-allocated @ref cmpa_cust_defined_zone_t buffer.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
+ * \param[out] dst  Caller-allocated @ref cmpa_cust_defined_zone_t buffer.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if dst is NULL.
  */
 int PLATFORM_DevMgrGetCmpaCustomerDefinedZone(cmpa_cust_defined_zone_t *dst);
 
 /*!
- * @brief Write a complete new CMPA customer-defined zone (single-operation convenience).
+ * \brief Write a complete new CMPA customer-defined zone (single-operation convenience).
  *
- * @param[in] src  Pointer to the new @ref cmpa_cust_defined_zone_t data.
- * @return DEVMGR_STATUS_OK on success, negative error code on failure.
+ * \param[in] src  Pointer to the new @ref cmpa_cust_defined_zone_t data.
+ * \return DEVMGR_STATUS_OK on success, negative error code on failure.
  */
 int PLATFORM_DevMgrSetCmpaCustomerDefinedZone(const cmpa_cust_defined_zone_t *src);
 
 /*!
- * @brief Read a single 32-bit word from the customer-defined area (index 0-1279).
+ * \brief Read a single 32-bit word from the customer-defined area (index 0-1279).
  *
  * Reads from the RAM overlay if kDevMgrZone_CmpaCustomer is open.
  *
- * @param[in]  idx  Word index (0-1279).
- * @param[out] val  Output value.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if idx >= 1280 or val == NULL.
+ * \param[in]  idx  Word index (0-1279).
+ * \param[out] val  Output value.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if idx >= 1280 or val == NULL.
  */
 int PLATFORM_DevMgrGetCmpaCustomerDefinedWord(uint16_t idx, uint32_t *val);
 
 /*!
- * @brief Write a single 32-bit word to the customer-defined area (index 0-1279).
+ * \brief Write a single 32-bit word to the customer-defined area (index 0-1279).
  *
  * If the zone is open, updates the RAM overlay only.  If not open, performs an
  * Open + modify + Commit cycle.
  *
- * @param[in] idx  Word index (0-1279).
- * @param[in] val  Value to write.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if idx >= 1280.
+ * \param[in] idx  Word index (0-1279).
+ * \param[in] val  Value to write.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM if idx >= 1280.
  */
 int PLATFORM_DevMgrSetCmpaCustomerDefinedWord(uint16_t idx, uint32_t val);
 
 /*!
- * @brief Read a byte-aligned sub-region of the customer-defined area (0..5119 bytes).
+ * \brief Read a byte-aligned sub-region of the customer-defined area (0..5119 bytes).
  *
  * Reads from the RAM overlay if kDevMgrZone_CmpaCustomer is open.
  *
- * @param[in]  byte_offset  Byte offset within the customer-defined area.
- * @param[out] buf          Destination buffer.
- * @param[in]  len          Number of bytes to copy.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \param[in]  byte_offset  Byte offset within the customer-defined area.
+ * \param[out] buf          Destination buffer.
+ * \param[in]  len          Number of bytes to copy.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrGetCmpaCustomerDefinedBytes(uint16_t byte_offset, uint8_t *buf, uint16_t len);
 
 /*!
- * @brief Write a byte-aligned sub-region of the customer-defined area.
+ * \brief Write a byte-aligned sub-region of the customer-defined area.
  *
  * If the zone is open, updates the RAM overlay only.  If not open, performs an
  * Open + modify + Commit cycle.
  *
- * @param[in] byte_offset  Byte offset within the customer-defined area (0..5119).
- * @param[in] buf          Source buffer.
- * @param[in] len          Number of bytes to write.
- * @return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
+ * \param[in] byte_offset  Byte offset within the customer-defined area (0..5119).
+ * \param[in] buf          Source buffer.
+ * \param[in] len          Number of bytes to write.
+ * \return DEVMGR_STATUS_OK, or DEVMGR_STATUS_ERR_PARAM on invalid arguments.
  */
 int PLATFORM_DevMgrSetCmpaCustomerDefinedBytes(uint16_t byte_offset, const uint8_t *buf, uint16_t len);
 

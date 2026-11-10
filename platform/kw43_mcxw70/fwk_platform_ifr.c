@@ -61,6 +61,26 @@
 #define IMG_ADDR_OFF(f) CFOFF(f)
 #endif
 
+/*
+ * XTAL configuration field encoding (CFPA xtal_32kHz_cfg / xtal_32MHz_cfg).
+ *
+ * The value 0 is a legal trim for both fields, but the ROM bootloader writes 0
+ * into unprogrammed CFPA/CMPA fields when a new firmware is programmed, and an
+ * erased field reads 0xFF. A provisioned field is therefore stored as
+ * (IS_VALID | value): bits [7:6] must be 'b10' and the unused value bits must
+ * be 0. Any other byte (0x00, 0xFF, ...) means "not provisioned" and the
+ * getters return DEVMGR_BLANK_BYTE so that the board default trim is applied.
+ */
+/*! 32 MHz XTAL capacitance trim: 6-bit value, 0 is valid. */
+#define DEVMGR_32MCAP_TRIM_VALUE_MASK PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL
+#define DEVMGR_32MCAP_TRIM_VALID_MASK 0xC0U
+#define DEVMGR_32MCAP_TRIM_IS_VALID   0x80U
+
+/*! 32 kHz XTAL capacitance load: 4-bit value, 0 is valid. */
+#define DEVMGR_32KCAP_LOAD_VALUE_MASK PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL
+#define DEVMGR_32KCAP_LOAD_VALID_MASK 0xC0U
+#define DEVMGR_32KCAP_LOAD_IS_VALID   0x80U
+
 /* -------------------------------------------------------------------------- */
 /*                         Private type definitions                           */
 /* -------------------------------------------------------------------------- */
@@ -649,18 +669,45 @@ int PLATFORM_DevMgrGetCfpaCust802154MacAddr(uint8_t *buf, uint8_t len)
     return st;
 }
 
+uint8_t PLATFORM_DevMgrDecodeXtal32kHzCfg(uint8_t raw)
+{
+    uint8_t cap_load_32k = DEVMGR_BLANK_BYTE;
+
+    /* A provisioned field is stored as (IS_VALID | value) with the bits between
+     * the value and the validity pattern cleared. Erased (0xFF), ROM-zeroed
+     * (0x00) or otherwise malformed bytes are reported as blank. */
+    if (((raw & DEVMGR_32KCAP_LOAD_VALID_MASK) == DEVMGR_32KCAP_LOAD_IS_VALID) &&
+        ((raw & (uint8_t)(~(uint32_t)(DEVMGR_32KCAP_LOAD_VALID_MASK | DEVMGR_32KCAP_LOAD_VALUE_MASK))) == 0U))
+    {
+        cap_load_32k = raw & DEVMGR_32KCAP_LOAD_VALUE_MASK;
+    }
+    return cap_load_32k;
+}
+
+uint8_t PLATFORM_DevMgrDecodeXtal32MHzCfg(uint8_t raw)
+{
+    uint8_t trim_32m = DEVMGR_BLANK_BYTE;
+
+    /* A provisioned field is stored as (IS_VALID | value). Erased (0xFF) or
+     * ROM-zeroed (0x00) bytes do not carry the validity pattern and are
+     * reported as blank so that the board default CDAC is applied. */
+    if ((raw & DEVMGR_32MCAP_TRIM_VALID_MASK) == DEVMGR_32MCAP_TRIM_IS_VALID)
+    {
+        trim_32m = raw & DEVMGR_32MCAP_TRIM_VALUE_MASK;
+    }
+    return trim_32m;
+}
+
 uint8_t PLATFORM_DevMgrGetCfpaXtal32kHzCfg(void)
 {
-    uint32_t tmp;
-    tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32kHz_cfg));
-    return (uint8_t)(tmp & 0xffU);
+    uint32_t tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32kHz_cfg));
+    return PLATFORM_DevMgrDecodeXtal32kHzCfg((uint8_t)(tmp & 0xFFU));
 }
 
 uint8_t PLATFORM_DevMgrGetCfpaXtal32MHzCfg(void)
 {
-    uint32_t tmp;
-    tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32MHz_cfg));
-    return (uint8_t)(tmp & 0xffU);
+    uint32_t tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32MHz_cfg));
+    return PLATFORM_DevMgrDecodeXtal32MHzCfg((uint8_t)(tmp & 0xFFU));
 }
 
 int PLATFORM_DevMgrSetCfpaCustBleMacAddr(const uint8_t *buf, uint8_t len)
@@ -685,14 +732,36 @@ int PLATFORM_DevMgrSetCfpaCust802154MacAddr(const uint8_t *buf, uint8_t len)
 
 int PLATFORM_DevMgrSetCfpaXtal32kHzCfg(uint8_t val)
 {
-    uint32_t tmp = (uint32_t)val;
-    return s_SetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32kHz_cfg), tmp);
+    int st = DEVMGR_STATUS_ERR_PARAM;
+
+    /* Reject values that do not fit the 4-bit field: they could not be told
+     * apart from the validity pattern once encoded. */
+    if (val <= DEVMGR_32KCAP_LOAD_VALUE_MASK)
+    {
+        uint32_t tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32kHz_cfg));
+        /* Keep the reserved bytes sharing the 32-bit word, replace the field
+         * byte with the encoded (IS_VALID | value). */
+        tmp = (tmp & ~0xFFU) | (uint32_t)(DEVMGR_32KCAP_LOAD_IS_VALID | (uint32_t)val);
+        st  = s_SetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32kHz_cfg), tmp);
+    }
+    return st;
 }
 
 int PLATFORM_DevMgrSetCfpaXtal32MHzCfg(uint8_t val)
 {
-    uint32_t tmp = (uint32_t)val;
-    return s_SetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32MHz_cfg), tmp);
+    int st = DEVMGR_STATUS_ERR_PARAM;
+
+    /* Reject values that do not fit the 6-bit field: they would corrupt the
+     * validity pattern once encoded. */
+    if (val <= DEVMGR_32MCAP_TRIM_VALUE_MASK)
+    {
+        uint32_t tmp = s_GetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32MHz_cfg));
+        /* Keep the reserved bytes sharing the 32-bit word, replace the field
+         * byte with the encoded (IS_VALID | value). */
+        tmp = (tmp & ~0xFFU) | (uint32_t)(DEVMGR_32MCAP_TRIM_IS_VALID | (uint32_t)val);
+        st  = s_SetField32(kDevMgrZone_Cfpa, CFOFF(xtal_32MHz_cfg), tmp);
+    }
+    return st;
 }
 
 /* ========================================================================== */

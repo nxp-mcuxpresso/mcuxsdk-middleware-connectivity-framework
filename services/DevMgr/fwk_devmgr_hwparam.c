@@ -346,11 +346,20 @@ int DEVMGR_Get32MHzTrim(uint8_t *pOutTrim)
         else
         {
             uint32_t regPrimask = DisableGlobalIRQ();
-            *pOutTrim           = pHwParams->xtalTrim; /* if not blank, return DEVMGR_Success_c */
             if (pHwParams->xtalTrim == DEVMGR_BLANK_BYTE)
             {
                 status = DEVMGR_Blank_c;
             }
+            else if (pHwParams->xtalTrim > PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL)
+            {
+                status = DEVMGR_Error_c;
+            }
+            else
+            {
+                status = DEVMGR_Success_c;
+            }
+            *pOutTrim = pHwParams->xtalTrim; /* if not blank, return DEVMGR_Success_c */
+
             EnableGlobalIRQ(regPrimask);
         }
     }
@@ -364,17 +373,26 @@ int DEVMGR_Set32MHzTrim(uint8_t trim)
     hardwareParameters_t *pHwParams = NULL;
     uint32_t              readStatus;
 
-    /* Read current value to compare against value to be written.*/
-    readStatus = NV_ReadHWParameters(&pHwParams);
-
-    if ((readStatus != gHWParameterSuccess_c) && (readStatus != gHWParameterBlank_c))
-    {
-        /* read operation failed and content is not blank */
-        status = DEVMGR_Error_c;
-    }
-    else
+    do
     {
         uint32_t regPrimask;
+
+        /* Reject out-of-range values before accessing the HwParameter storage. */
+        if (trim > PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL)
+        {
+            status = DEVMGR_Error_c;
+            break;
+        }
+
+        /* Read current value to compare against value to be written.*/
+        readStatus = NV_ReadHWParameters(&pHwParams);
+
+        if ((readStatus != gHWParameterSuccess_c) && (readStatus != gHWParameterBlank_c))
+        {
+            /* read operation failed and content is not blank */
+            status = DEVMGR_Error_c;
+            break;
+        }
 
         regPrimask = DisableGlobalIRQ();
         if (trim != pHwParams->xtalTrim)
@@ -387,7 +405,7 @@ int DEVMGR_Set32MHzTrim(uint8_t trim)
             }
         }
         EnableGlobalIRQ(regPrimask);
-    }
+    } while (false);
 
     return status;
 }
@@ -415,11 +433,20 @@ int DEVMGR_Get32kHzTrim(uint8_t *pOutCap)
         else
         {
             uint32_t regPrimask = DisableGlobalIRQ();
-            *pOutCap            = pHwParams->xtalCap32K; /* if not blank, return DEVMGR_Success_c */
             if (pHwParams->xtalCap32K == DEVMGR_BLANK_BYTE)
             {
                 status = DEVMGR_Blank_c;
             }
+            else if (pHwParams->xtalCap32K > PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL)
+            {
+                status = DEVMGR_Error_c;
+            }
+            else
+            {
+                status = DEVMGR_Success_c;
+            }
+            *pOutCap = pHwParams->xtalCap32K; /* if not blank, return DEVMGR_Success_c */
+
             EnableGlobalIRQ(regPrimask);
         }
     }
@@ -433,17 +460,25 @@ int DEVMGR_Set32kHzTrim(uint8_t cap)
     hardwareParameters_t *pHwParams = NULL;
     uint32_t              readStatus;
 
-    /* Read current value to compare against value to be written.*/
-    readStatus = NV_ReadHWParameters(&pHwParams);
-
-    if ((readStatus != gHWParameterSuccess_c) && (readStatus != gHWParameterBlank_c))
-    {
-        /* read operation failed and content is not blank */
-        status = DEVMGR_Error_c;
-    }
-    else
+    do
     {
         uint32_t regPrimask;
+
+        /* Reject out-of-range values before accessing the HwParameter storage. */
+        if (cap > PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL)
+        {
+            status = DEVMGR_Error_c;
+            break;
+        }
+
+        /* Read current value to compare against value to be written.*/
+        readStatus = NV_ReadHWParameters(&pHwParams);
+        if ((readStatus != gHWParameterSuccess_c) && (readStatus != gHWParameterBlank_c))
+        {
+            /* read operation failed and content is not blank */
+            status = DEVMGR_Error_c;
+            break;
+        }
 
         regPrimask = DisableGlobalIRQ();
         if (cap != pHwParams->xtalCap32K)
@@ -456,7 +491,7 @@ int DEVMGR_Set32kHzTrim(uint8_t cap)
             }
         }
         EnableGlobalIRQ(regPrimask);
-    }
+    } while (false);
 
     return status;
 }

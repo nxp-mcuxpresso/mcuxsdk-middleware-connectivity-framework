@@ -127,12 +127,6 @@
 #define PLATFORM_MAX_INTERRUPT_PRIORITY         4U
 #define PLATFORM_MAX_INTERRUPT_PRIORITY_BASEPRI (PLATFORM_MAX_INTERRUPT_PRIORITY << (8 - __NVIC_PRIO_BITS))
 
-#if (defined(FWK_KW43_MCXW70_FAMILIES) && (FWK_KW43_MCXW70_FAMILIES == 1))
-#define PLATFORM_MU_IRQn MU0_IRQn
-#else
-#define PLATFORM_MU_IRQn RF_IMU0_IRQn
-#endif
-
 /* PLATFORM_GET_IPSR must return current ISR number (0 for thread mode) */
 #ifndef PLATFORM_GET_IPSR
 #define PLATFORM_GET_IPSR __get_IPSR
@@ -848,14 +842,17 @@ int PLATFORM_SetOscCap32KValue(uint8_t xtalCap32K)
     int status = 0;
     do
     {
+        /* In Zephyr builds gPlatformUseDevMgr_d is not defined, so no DevMgr function does any verification over
+         * Xtal32k configuration field. Beware that the valid bit actually removed.
+         */
         if (xtalCap32K > BOARD_32KHZ_XTAL_CAPACITANCE_MAX_VALUE)
         {
             /* Invalid value */
             status = -1;
             break;
         }
-#if defined(gPlatformUseDevMgr_d) && (gPlatformUseDevMgr_d != 0)
         /* From now on xtalCap32K is sanitized */
+#if defined(gPlatformUseDevMgr_d) && (gPlatformUseDevMgr_d != 0)
         if (DEVMGR_Set32kHzTrim(xtalCap32K) != DEVMGR_Success_c)
         {
             break;
@@ -863,8 +860,10 @@ int PLATFORM_SetOscCap32KValue(uint8_t xtalCap32K)
 #endif
         status = 0;
     } while (false);
+
     if (status == 0)
     {
+        /* Only if value is within correct range */
         PLATFORM_ApplyCCM32K_OscConfig(xtalCap32K);
     }
     return status;

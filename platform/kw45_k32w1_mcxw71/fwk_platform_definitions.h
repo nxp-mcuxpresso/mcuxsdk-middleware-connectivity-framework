@@ -106,4 +106,14 @@ extern uint32_t PROD_DATA_BASE_ADDR[];
 #define PLATFORM_TM_CLK_SELECT 2U
 #endif
 
+/*********************************************************************
+ *        Xtal configuration definitions
+ *********************************************************************/
+/* Max value of Xtal32K field */
+#define PLATFORM_DEVMGR_32KHZ_CAP_MAX_VAL \
+    (CCM32K_OSC32K_CTRL_XTAL_CAP_SEL_MASK >> CCM32K_OSC32K_CTRL_XTAL_CAP_SEL_SHIFT)
+
+/* Max value of Xtal32M field */
+#define PLATFORM_DEVMGR_32MHZ_CDAC_MAX_VAL (RFMC_XO_TEST_CDAC_MASK >> RFMC_XO_TEST_CDAC_SHIFT)
+
 #endif /* _FWK_PLAT_DEFS_H_ */
