@@ -24,7 +24,8 @@ menuconfig MCUX_COMPONENT_middleware.wireless.framework.platform
                 MCUX_HW_DEVICE_MIMXRT1176 ||\
                 MCUX_HW_DEVICE_MIMXRT1061 || MCUX_HW_DEVICE_MIMXRT1062 ||\
                 MCUX_HW_DEVICE_KW43B43ZC7 || MCUX_HW_DEVICE_KW43B43ZC7_NBU ||\
-                MCUX_HW_DEVICE_MCXW70AC
+                MCUX_HW_DEVICE_MCXW70AC   ||\
+                MCUX_HW_DEVICE_MCXW257    || MCUX_HW_DEVICE_MCXW256
 
 if MCUX_COMPONENT_middleware.wireless.framework.platform
 
@@ -104,6 +105,14 @@ config MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23
     select MCUX_COMPONENT_component.osa
     select MCUX_COMPONENT_component.flash_adapter
     depends on MCUX_HW_DEVICE_MCXW236 || MCUX_HW_DEVICE_MCXW235
+
+config MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25
+    bool "MCXW25x family"
+    select MCUX_COMPONENT_driver.trng
+    select MCUX_COMPONENT_component.timer_manager
+    select MCUX_COMPONENT_middleware.wireless.framework.function_lib
+    select MCUX_COMPONENT_component.osa
+    depends on MCUX_HW_DEVICE_MCXW257 || MCUX_HW_DEVICE_MCXW256
 
 config MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70
     bool "KW43x family"
@@ -283,6 +292,7 @@ config MCUX_COMPONENT_middleware.wireless.framework.platform.rng
                MCUX_COMPONENT_middleware.wireless.framework.platform.kw47_mcxw72_nbu || \
                MCUX_COMPONENT_middleware.wireless.framework.platform.kw45_mcxw71_nbu || \
                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23 || \
+               MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25 || \
                MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70 || \
                MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70_nbu
     help
