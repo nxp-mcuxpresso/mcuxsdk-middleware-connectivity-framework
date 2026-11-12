@@ -790,10 +790,8 @@ static secResultType_t SecLib_ProcessCmacBlock(cmac_aes_context_t *cmac_ctx,
     /* Copy the input block to the reversed CMAC input buffer */
     FLib_MemCpyReverseOrder(reversedBlock, *ppInput, currentCmacInputBlkLen);
 
-    /* Update CMAC with the reversed block (protected by mutex) */
-    SECLIB_MUTEX_LOCK();
+    /* Update CMAC with the reversed block. The caller holds the SecLib mutex. */
     status_t st = SSS_aes_cmac_update(cmac_ctx, (const unsigned char *)reversedBlock, currentCmacInputBlkLen);
-    SECLIB_MUTEX_UNLOCK();
 
     if (st != kStatus_Success)
     {
@@ -822,10 +820,15 @@ static secResultType_t SecLib_ProcessCmacBlock(cmac_aes_context_t *cmac_ctx,
 static secResultType_t SecLib_AES_128_CMAC_LsbFirstInput_Multipart(
     const uint8_t *pInput, uint32_t inputLen, const uint8_t *pKey, uint8_t *pOutput, uint8_t *reversedBlock)
 {
-    secResultType_t    ret;
-    status_t           st;
-    cmac_aes_context_t cmac_ctx = {0};
+    secResultType_t     ret = gSecSuccess_c;
+    status_t            st;
+    cmac_aes_context_t  cmac_ctx  = {0};
+    cmac_aes_context_t *pcmac_ctx = NULL;
 
+    /* Every step of the multipart sequence (starts, init, update, finish, free) sends
+     * ELE commands over the shared MU. Hold the SecLib mutex across the whole sequence
+     * so that no other task can interleave its own ELE commands. */
+    SECLIB_MUTEX_LOCK();
     do
     {
         /* Initialize context */
@@ -834,9 +837,10 @@ static secResultType_t SecLib_AES_128_CMAC_LsbFirstInput_Multipart(
         {
             RAISE_ERROR(ret, gSecError_c);
         }
+        pcmac_ctx = &cmac_ctx;
 
         /* Initialize CMAC multipart operation */
-        st = SSS_aes_cmac_init(&cmac_ctx);
+        st = SSS_aes_cmac_init(pcmac_ctx);
         if (st != kStatus_Success)
         {
             RAISE_ERROR(ret, gSecError_c);
@@ -846,25 +850,33 @@ static secResultType_t SecLib_AES_128_CMAC_LsbFirstInput_Multipart(
         pInput += inputLen;
         while (inputLen != 0U)
         {
-            ret = SecLib_ProcessCmacBlock(&cmac_ctx, &pInput, &inputLen, reversedBlock);
+            ret = SecLib_ProcessCmacBlock(pcmac_ctx, &pInput, &inputLen, reversedBlock);
             if (ret != gSecSuccess_c)
             {
                 break;
             }
         }
+        /* If we exited the while loop, skip the finish operation */
+        if (ret != gSecSuccess_c)
+        {
+            break;
+        }
 
         /* finish cmac */
-        SECLIB_MUTEX_LOCK();
-        st = SSS_aes_cmac_finish(&cmac_ctx, pOutput);
-        SECLIB_MUTEX_UNLOCK();
+        st = SSS_aes_cmac_finish(pcmac_ctx, pOutput);
         if (st != kStatus_Success)
         {
             RAISE_ERROR(ret, gSecError_c);
         }
         ret = gSecSuccess_c;
         /* free context */
-        SSS_aes_cmac_free(&cmac_ctx);
     } while (false);
+
+    if (pcmac_ctx != NULL)
+    {
+        SSS_aes_cmac_free(pcmac_ctx);
+    }
+    SECLIB_MUTEX_UNLOCK();
 
     return ret;
 }
@@ -1080,12 +1092,14 @@ secResultType_t SecLib_AES_128_CCM(const uint8_t *pInput,
                                    uint8_t        macSize,
                                    uint32_t       flags)
 {
-    secResultType_t   ret = gSecError_c;
-    sss_ccm_context_t ccm_ctx;
+    secResultType_t    ret = gSecError_c;
+    sss_ccm_context_t  ccm_ctx;
+    sss_ccm_context_t *pccm_ctx = NULL;
 
     /* Initialize CCM context to zero */
     FLib_MemSet(&ccm_ctx, 0, sizeof(sss_ccm_context_t));
 
+    SECLIB_MUTEX_LOCK();
     do
     {
         int32_t status;
@@ -1096,16 +1110,15 @@ secResultType_t SecLib_AES_128_CCM(const uint8_t *pInput,
         {
             RAISE_ERROR(ret, gSecBadArgument_c);
         }
-
+        /* Key setup, the CCM operation and the key release all send ELE commands over the
+         * shared MU, so the SecLib mutex covers all of them. */
         /* Set the 128-bit AES key in the CCM context */
         status = SSS_ccm_setkey(&ccm_ctx, pKey, 128);
         if (status != kStatus_Success)
         {
             break;
         }
-
-        SECLIB_MUTEX_LOCK();
-
+        pccm_ctx = &ccm_ctx;
         /* Perform decryption or encryption based on flags */
         if ((flags & gSecLib_CCM_Decrypt_c) != 0U)
         {
@@ -1120,10 +1133,6 @@ secResultType_t SecLib_AES_128_CCM(const uint8_t *pInput,
                                              pOutput, pCbcMac, macSize);
         }
 
-        SECLIB_MUTEX_UNLOCK();
-
-        /* Free CCM context resources */
-        SSS_ccm_free(&ccm_ctx);
         if (status != kStatus_Success)
         {
             break;
@@ -1132,6 +1141,14 @@ secResultType_t SecLib_AES_128_CCM(const uint8_t *pInput,
         /* Operation completed successfully */
         ret = gSecSuccess_c;
     } while (false);
+
+    /* Free CCM context resources pccm_ctx is only set if SSS_ccm_setkey was successful */
+    if (pccm_ctx != NULL)
+    {
+        SSS_ccm_free(pccm_ctx);
+    }
+    SECLIB_MUTEX_UNLOCK();
+
     return ret;
 }
 
@@ -1796,7 +1813,10 @@ void ECDH_P256_FreeDhKeyDataSecure(computeDhKeyParam_t *pDhKeyData)
 {
     /* turn into void* first to avoid MISRA 11.3 */
     void *pKeyData = &pDhKeyData->outPoint;
+    /* Key release sends an ELE command over the shared MU */
+    SECLIB_MUTEX_LOCK();
     (void)sss_sscp_key_object_free((sss_sscp_object_t *)pKeyData, kSSS_keyObjFree_KeysStoreDefragment);
+    SECLIB_MUTEX_UNLOCK();
 }
 
 /************************************************************************************
@@ -2675,7 +2695,10 @@ secResultType_t ECDH_P256_FreeE2EKeyDataSecure(ecdhDhKey_t *pE2EKeyData)
     /* turn into void* first to avoid MISRA 11.3 */
     void *pKeyData = pE2EKeyData;
 
+    /* Key release sends an ELE command over the shared MU */
+    SECLIB_MUTEX_LOCK();
     status = sss_sscp_key_object_free((sss_sscp_object_t *)pKeyData, kSSS_keyObjFree_KeysStoreDefragment);
+    SECLIB_MUTEX_UNLOCK();
 
     if (kStatus_SSS_Success == status)
     {
@@ -2787,11 +2810,11 @@ secResultType_t SecLib_ExportA2BBlobSecure(const void *pKey, const secInputKeyTy
         }
         result = gSecSuccess_c;
     } while (false);
-    SECLIB_MUTEX_UNLOCK();
     if (keyObjFree == true)
     {
         (void)sss_sscp_key_object_free(&keyObj, kSSS_keyObjFree_KeysStoreDefragment);
     }
+    SECLIB_MUTEX_UNLOCK();
     return result;
 }
 
@@ -2913,12 +2936,12 @@ secResultType_t SecLib_ImportA2BBlobSecure(const uint8_t *pKey, const secInputKe
 
         result = gSecSuccess_c;
     } while (false);
-    SECLIB_MUTEX_UNLOCK();
 
     if (keyInit == true)
     {
         (void)sss_sscp_key_object_free(&keyObj, kSSS_keyObjFree_KeysStoreDefragment);
     }
+    SECLIB_MUTEX_UNLOCK();
     return result;
 }
 
