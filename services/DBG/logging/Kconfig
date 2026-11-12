@@ -1,0 +1,57 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: BSD-3-Clause
+
+menu "Dynamic log (live streaming)"
+
+config MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer
+    bool "Dynamic log producer"
+    help
+      Overwrite-oldest ring of self-describing log records. Provides
+      FWK_DBG_LOG_ADD() with 0 to 6 data arguments, safe from thread and ISR
+      context. The ring is read by the extractor, on the same core or on
+      another core sharing the memory, and decoded on the host.
+
+config MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer.trackbuf
+    bool "Place the log object in section .trackbuf"
+    depends on MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer
+    default y if MCUX_COMPONENT_middleware.wireless.framework.platform.kw47_mcxw72_nbu || \
+                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70_nbu
+    help
+      Places the log object in section .trackbuf instead of .bss
+      (FWK_DBG_LOG_SECTION=".trackbuf"). The NBU linker files put that
+      section at dbg_ext_logging_start, in memory that the application core
+      reads at its own dbg_ext_logging_start, so an extractor on the
+      application core can attach to it.
+
+config MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer.site_str
+    bool "Log a call-site string per log call"
+    depends on MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer
+    help
+      Every FWK_DBG_LOG_ADD() call logs the address of its own constant
+      string "<file>:<line>" 0x1F "<fmt>" instead of the format string
+      (FWK_DBG_LOG_SITE_STR=1), so the host parser finds the exact call site
+      in the ELF. Built at compile time, no run time cost. The format must be
+      a string literal.
+
+config MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer.fmt_section
+    string "Section of the logged strings"
+    depends on MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.producer
+    default ""
+    help
+      Name of the section of the strings logged by FWK_DBG_LOG_ADD(), for
+      example .logging (FWK_DBG_LOG_FMT_SECTION). Applies to the format
+      strings and to the call-site strings. The producer never reads them,
+      only the host parser (from the ELF), so the linker file may leave the
+      section out of the loaded image (no flash). Empty: the strings stay
+      with the other constants. The format must be a string literal when
+      this is set.
+
+config MCUX_COMPONENT_middleware.wireless.framework.dbg.dynlog.extractor
+    bool "Dynamic log extractor"
+    help
+      Copies the raw words of the log ring into frames and hands them to a
+      send callback registered at init (the transport port). Runs from IDLE,
+      on the producer core or on another core sharing the memory. Does not
+      parse records and has no dependency on another framework component.
+
+endmenu

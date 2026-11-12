@@ -23,4 +23,5 @@ Wireless Framework
    SecLib_RNG <services/SecLib_RNG/README.md>
    Sensors <services/Sensors/README.md>
    SFC <services/SFC/README.md>
+   DBG logging <services/DBG/logging/README.md>
 

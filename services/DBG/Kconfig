@@ -5,6 +5,7 @@ menu "Framework Debug"
 
 rsource "sbtsnoop/Kconfig"
 rsource "SWO/Kconfig"
+rsource "logging/Kconfig"
 
 config MCUX_COMPONENT_middleware.wireless.framework.dbg.fault_handlers
     bool "Fault Handlers for debug"
