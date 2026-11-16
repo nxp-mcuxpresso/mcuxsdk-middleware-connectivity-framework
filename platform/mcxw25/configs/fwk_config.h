@@ -30,6 +30,19 @@
 #endif /* gSecLibUseDspExtension_d */
 
 /*********************************************************************
+ *        SecLib / RNG
+ *********************************************************************/
+
+/*
+ * Give the TRNG interrupt the default (non-LL) NVIC priority. The device system header defines
+ * NVIC_DEFAULT_PRIORITY only when SUPPORT_MASTER_CONNECTION or SUPPORT_SLAVE_CONNECTION is defined (BLE builds).
+ * Other builds keep the RNG_Interface.h default.
+ */
+#if !defined(gRngIsrPrio_c) && defined(NVIC_DEFAULT_PRIORITY)
+#define gRngIsrPrio_c ((uint32_t)(NVIC_DEFAULT_PRIORITY) << (8U - (uint32_t)__NVIC_PRIO_BITS))
+#endif /* gRngIsrPrio_c */
+
+/*********************************************************************
  *        PLATFORM
  *********************************************************************/
 /* Enable TimerManager support */
