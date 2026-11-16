@@ -1,0 +1,25 @@
+# Copyright 2026 NXP
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+if MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25
+
+# MCXW25 has no BD address in NMPA and no usable UID yet. The DevMgr uses the
+# HWParameter backend: the BD address is read from the HWParameter flash sector
+# (last sector of flash 0). If that sector is blank, the MAC generation service
+# draws a random address from SecLib_RNG and persists it in HWParameter.
+if MCUX_COMPONENT_middleware.wireless.framework.devmgr
+
+choice MCUX_COMPONENT_middleware.wireless.framework.devmgr_backend
+    default MCUX_COMPONENT_middleware.wireless.framework.devmgr_hwparam
+endchoice
+
+config MCUX_COMPONENT_middleware.wireless.framework.devmgr_mac_gen
+    default y
+
+endif
+
+config MCUX_COMPONENT_middleware.wireless.framework.platform.ble
+    select MCUX_COMPONENT_middleware.wireless.snps_ll
+
+endif

@@ -37,4 +37,33 @@ if(CONFIG_MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25)
         DEVICE_IDS ${MCXW25_FAMILY}
         CORE_IDS "cm33_core0"
     )
+
+    if(CONFIG_MCUX_COMPONENT_middleware.wireless.framework.platform.ble)
+        mcux_add_source(
+            SOURCES
+            ../wireless_mcu/fwk_platform_ble.h
+            fwk_platform_ble.c
+            DEVICE_IDS ${MCXW25_FAMILY}
+            CORE_IDS "cm33_core0"
+        )
+    endif()
+
+    if(CONFIG_MCUX_COMPONENT_middleware.wireless.framework.devmgr)
+        mcux_add_source(
+            SOURCES
+            fwk_platform_devmgr.c
+            ../include/fwk_platform_devmgr.h
+            DEVICE_IDS ${MCXW25_FAMILY}
+            CORE_IDS "cm33_core0"
+        )
+    endif()
+
+    if(CONFIG_MCUX_COMPONENT_middleware.wireless.framework.platform.sensors)
+        mcux_add_source(SOURCES
+            fwk_platform_sensors.c
+            ../wireless_mcu/fwk_platform_sensors.h
+            DEVICE_IDS ${MCXW25_FAMILY}
+            CORE_IDS "cm33_core0"
+        )
+    endif()
 endif()

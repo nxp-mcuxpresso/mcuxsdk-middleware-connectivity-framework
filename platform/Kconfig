@@ -218,7 +218,8 @@ config MCUX_COMPONENT_middleware.wireless.framework.platform.ble
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw45_mcxw71_nbu || \
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70 || \
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70_nbu || \
-                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23
+                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23 || \
+                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25
     help
       BLE platform APIs.
 
@@ -240,7 +241,8 @@ config MCUX_COMPONENT_middleware.wireless.framework.platform.sensors
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw45_mcxw71_nbu || \
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70 || \
                 MCUX_COMPONENT_middleware.wireless.framework.platform.kw43_mcxw70_nbu || \
-                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23
+                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw23 || \
+                MCUX_COMPONENT_middleware.wireless.framework.platform.mcxw25
     help
       Sensor platform APIs.
 
