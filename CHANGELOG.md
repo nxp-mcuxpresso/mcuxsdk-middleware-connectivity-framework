@@ -1,5 +1,24 @@
 ## Connectivity framework CHANGELOG
 
+### 7.5.3 mcux SDK 26.12.00 RFP
+
+#### Major Changes
+
+- [DBG] Added a dynamic log service (`services/DBG/logging`) to stream live logs on the same core or between two cores sharing memory: producer `FWK_DBG_LOG_ADD()` (0 to 6 data arguments, thread or ISR context), extractor `FwkDbgLogExtract_Init()`/`FwkDbgLogExtract_Idle()`/`FwkDbgLogExtract_SendDone()` run from the idle hook with a transport callback, and a Python host parser able to resolve strings from the ELF. New Kconfig options `dbg.dynlog.producer` (sub-options `trackbuf`, `site_str` and `fmt_section`, mapped to `FWK_DBG_LOG_SECTION`, `FWK_DBG_LOG_SITE_STR` and `FWK_DBG_LOG_FMT_SECTION`) and `dbg.dynlog.extractor`, not enabled by default. When the producer is enabled on the KW47/KW43 NBU, the log object is placed in the `.trackbuf` section by default.
+
+#### Minor Changes
+
+- [kw43_mcxw70_nbu] `PLATFORM_GetNbuFreq()` now reads the SCG core1 clock with `CLOCK_GetSysClkFreq(kSCG_SysClkCore1)`. This requires the matching fsl_clock update in devices.
+- [DBG] Added `msplim`/`psplim` to the NBU debug structure `reg_info_t`, filled by the NBU hard fault handler (`NBUDBG_VERSION` 2 -> 3). The host and NBU images must use the same debug structure version.
+- [wireless_mcu][coex] The default COEX configuration now enables RF_NOT_ALLOWED for the 802.15.4 link layer as well as BLE (`link_layer_rfna_select` 0x01 -> 0x05), and `PLATFORM_InitCOEX()` no longer rejects non BLE-only settings.
+
+#### Bug Fixes
+
+- [DevMgr][KW4x] Xtal 32 MHz and 32 kHz trim values are now checked before being applied, and the `DEVMGR_Set32MHzTrim()`/`DEVMGR_Set32kHzTrim()` setters reject out-of-range values with `DEVMGR_Error_c`. On KW43, the trim is now stored in CFPA `xtal32m_cfg`/`xtal32k_cfg` with bits[7:6] = `0b10`. Any other value is treated as not provisioned and the board default trim is used, so trims written by an earlier release must be programmed again. On KW45 and KW47, HwParameter values are range-checked.
+- [wireless_mcu][kw43_mcxw70] Disabled the fast NBU wake-up on kw43_mcxw70 (no longer setting the RFMC low-power wake-up delay to 0) because of issues seen on this platform. The new `gPlatformNbuFastWakeUp_d` flag controls it per platform; kw45_k32w1_mcxw71 and kw47_mcxw72 are unchanged (enabled by default).
+- [SecLib][ELE200] Added missing mutex protection: `SecLib_AES_128_CMAC_LsbFirstInput_Multipart()` holds the mutex for the whole operation, `SecLib_AES_128_CCM()` takes it before setting the key, and `sss_sscp_key_object_free()` calls are now protected.
+- [kw43_mcxw70_nbu][RNG] The NBU now uses the host-seeded software PRNG instead of the hardware TRNG, which belongs to the host core (`FSL_FEATURE_SOC_TRNG_COUNT` forced to 0, `gPlatformIsNbu_d` defined). This fixes the build with `FSL_SDK_DISABLE_DRIVER_CLOCK_CONTROL` and makes the existing LTC feature override work.
+
 ### 7.5.2 mcux SDK 26.12.00 pvw2
 
 #### Major Changes
@@ -23,6 +42,7 @@
 - [DevMgr] Fixed the Zephyr build in `PLATFORM_Xtal32MHzInit()`.
 - [wireless_mcu][kw43] Fixed a BusFault in `PLATFORM_InitLcl()` when the NBU is in low power: the function now wakes up the NBU (`PLATFORM_RemoteActiveReq()`/`PLATFORM_RemoteActiveRel()`) before accessing the XCVR `RADIO_CTRL->DTEST_CTRL` register.
 - [freertos_utils] Fixed FreeRTOS tick loss after flash operations in the idle hook: `FWK_PostIdleHookTickCompensation()` now computes the idle hook duration with `PLATFORM_GetTimeStampDeltaUs()`, which applies the FRO6M ratio correction. Added `PLATFORM_GetTimeStampDeltaUs()` on mcxw23.
+- [kw43_mcxw70][SecLib_RNG] Enabled RNG auto reseed (`gRngEnableAutoReseed_d`) through the system workqueue by default, so the host now services the NBU seed requests, as on KW45/KW47.
 
 ### 7.5.1 mcux SDK 26.12.00 pvw1
 
