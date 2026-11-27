@@ -18,6 +18,7 @@
 - [wireless_mcu][kw43_mcxw70] Disabled the fast NBU wake-up on kw43_mcxw70 (no longer setting the RFMC low-power wake-up delay to 0) because of issues seen on this platform. The new `gPlatformNbuFastWakeUp_d` flag controls it per platform; kw45_k32w1_mcxw71 and kw47_mcxw72 are unchanged (enabled by default).
 - [SecLib][ELE200] Added missing mutex protection: `SecLib_AES_128_CMAC_LsbFirstInput_Multipart()` holds the mutex for the whole operation, `SecLib_AES_128_CCM()` takes it before setting the key, and `sss_sscp_key_object_free()` calls are now protected.
 - [kw43_mcxw70_nbu][RNG] The NBU now uses the host-seeded software PRNG instead of the hardware TRNG, which belongs to the host core (`FSL_FEATURE_SOC_TRNG_COUNT` forced to 0, `gPlatformIsNbu_d` defined). This fixes the build with `FSL_SDK_DISABLE_DRIVER_CLOCK_CONTROL` and makes the existing LTC feature override work.
+- [NVM] Fixed the recovery of an NVM page copy interrupted by a reset, which could make `NvModuleInit()` return `gNVM_MetaInfoInvalidError_c` and cause a reset loop. `NvSaveRamTable()` now writes the top page counter last, `NvCopyPage()` skips outdated records with an invalid meta instead of failing the copy, `NvInternalDefragmentedCopy()` rebuilds fragmented records when `gNvUseExtendedFeatureSet_d` is disabled, and `NvAttemptToSalvageWhatCanBe()` selects the readable page with the greatest counter when neither page is valid.
 
 ### 7.5.2 mcux SDK 26.12.00 pvw2
 
